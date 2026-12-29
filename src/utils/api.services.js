@@ -84,6 +84,10 @@ export function DeleteEmployee(request) {
     return AxiosClientApi.post(`/${ADMIN_EMPLOYEE}/delete_employee`, request)
 }
 
+export function DeleteEmpSalaryHistory(request) {
+    return AxiosClientApi.post(`/${ADMIN_EMPLOYEE}/delete_emp_salary_history`, request)
+}
+
 export function DeleteUser(request) {
     return AxiosClientApi.delete(`/${ADMIN}/${USER}/delete-user/${request?.user_id}`, request)
 }
@@ -157,6 +161,20 @@ export function addAttendance(request) {
 
 export function editAttendance(request) {
     return AxiosClientApi.post(`/${ADMIN_EMP_ATTENDANCE}/admin_edit_attendence`, request)
+}
+
+export function approveFullDay(request) {
+    return AxiosClientApi.post(`/${ADMIN_EMP_ATTENDANCE}/approve_full_day`, request)
+}
+
+export function downloadSalarySlipApi(request) {
+    return AxiosClientApi.post(`/${ADMIN_EMP_ATTENDANCE}/download_salary_slip`, request, {
+        responseType: 'blob'
+    });
+}
+
+export function updateMonthlyTax(request) {
+    return AxiosClientApi.post(`/${ADMIN_EMP_ATTENDANCE}/update_monthly_tax`, request)
 }
 
 // ---------------------------- Bank Details Module  ------------------------------------------------------- 

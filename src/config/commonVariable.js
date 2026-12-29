@@ -287,6 +287,7 @@ export const ModelName = {
     DELETE_MODEL: 'DELETEMODEL',
     FAQ_MODEL: 'FAQMODEL',
     LOGOUT_MODEL: 'LOGOUTMODEL',
+    EDIT_SALARY_MODEL: 'EDIT_SALARY_MODEL',
 };
 
 export const allowedTypes = [

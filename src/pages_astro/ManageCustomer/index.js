@@ -38,7 +38,15 @@ export default function ManageCoustomer() {
     const [internFilter, setInternFilter] = useState("permanent");
 
     const filteredCustomerList = (customerList || []).filter(item => {
-        if (internFilter === "all") return true;
+        // 1. Strict Status Filter (0 = Active, 1 = Inactive)
+        if (employeeStatus?.key !== undefined && employeeStatus?.key !== "") {
+            const currentItemStatus = String(item?.emp_leave_company || "0");
+            if (currentItemStatus !== String(employeeStatus.key)) {
+                return false;
+            }
+        }
+
+        // 2. Intern Filter (Permanent vs Intern)
         if (internFilter === "intern") return item.is_intern == "1" || item.is_intern === true;
         if (internFilter === "permanent") return item.is_intern == "0" || item.is_intern === false || !item.is_intern;
         return true;
@@ -283,6 +291,7 @@ export default function ManageCoustomer() {
                                 paginator
                                 rows={15}
                                 globalFilter={globalFilterValue}
+                                globalFilterFields={['name', 'employee_id', 'phone_number', 'email']}
                                 rowsPerPageOptions={
                                     filteredCustomerList?.length > 50
                                         ? [20, 30, 50, filteredCustomerList?.length]

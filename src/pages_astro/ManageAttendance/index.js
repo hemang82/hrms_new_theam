@@ -7,7 +7,7 @@ import $, { data } from 'jquery';
 import 'datatables.net-bs5';
 import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
-import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, editAttendance } from '../../utils/api.services';
+import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, editAttendance, approveFullDay } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_FAILED, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
 import ReactDatatable from '../../config/ReactDatatable';
@@ -98,7 +98,7 @@ export default function ManageAttendance() {
         { key: "0", value: "Permanent" },
         { key: "1", value: "Intern" }
     ];
-    const [internStatus, setInternStatus] = useState(INTERN_FILTER_OPTIONS[1]);
+    const [internStatus, setInternStatus] = useState(INTERN_FILTER_OPTIONS[0]);
     const [selectedOption, setSelectedOption] = useState({});
     const [sortField, setSortField] = useState(null);
     const [sortOrder, setSortOrder] = useState(-1);
@@ -119,6 +119,17 @@ export default function ManageAttendance() {
     const [updatedAttendanceList, setUpdateAttendanceList] = useState([]);
     const [attendanceEditModal, setAttendanceEditModel] = useState(false);
     const [employeeStatus, setEmployeeStatus] = useState(EMPLOYEE_STATUS[0]);
+
+    // Approve Full Day Modal State
+    const [approveModal, setApproveModal] = useState(false);
+    const [approveData, setApproveData] = useState({
+        emp_id: '',
+        name: '',
+        work_date: '',
+        attendance_type: 'full',
+        remainingMinutes: 0
+    });
+    const [approveLoading, setApproveLoading] = useState(false);
 
     useEffect(() => {
         const request = {
@@ -152,7 +163,10 @@ export default function ManageAttendance() {
                             status: dates?.status,
                             checkInTimes: dates?.checkInTimes,
                             checkOutTimes: dates?.checkOutTimes,
+                            actual_checkout: dates?.actual_checkout ?? dates?.actual_checkout_time ?? dates?.actualCheckoutTime ?? null,
                             breaks: dates?.breaks,
+                            remainingMinutes: dates?.remainingMinutes ?? dates?.remaining_minutes ?? 0,
+                            attendance_type: dates?.attendance_type || dates?.type || "full",
                         });
                     }
                 }
@@ -184,11 +198,13 @@ export default function ManageAttendance() {
 
     useEffect(() => {
 
-        const selectedObj = customerList?.find((c) => String(c.id) == String(localEMPID));
+        const selectedObj = localEMPID ? customerList?.find((c) => String(c.id) == String(localEMPID)) : null;
         const employeLeaveCompany = EMPLOYEE_STATUS?.find((c) => String(c.key) == String(localEmpLeaveCompany));
 
-        handleSelect(selectedObj)
-        setEmployeeStatus(employeLeaveCompany)
+        handleSelect(selectedObj || { id: "", name: "All Employees" });
+        if (employeLeaveCompany) {
+            setEmployeeStatus(employeLeaveCompany);
+        }
 
     }, [customerList, localEMPID, localEmpLeaveCompany])
 
@@ -339,6 +355,90 @@ export default function ManageAttendance() {
         reset()
     }
 
+    const openApproveModal = (rowData) => {
+        const checkIns = rowData?.checkInTimes || [];
+        const checkOuts = rowData?.checkOutTimes || [];
+        const breaks = rowData?.breaks || [];
+        const hasRemaining = Number(rowData?.remainingMinutes) > 0;
+        const effectiveCheckout = (hasRemaining && rowData?.actual_checkout)
+            ? rowData?.actual_checkout
+            : (checkOuts[0] || null);
+
+        const workHoursStr = getWorkingHours(checkIns[0], effectiveCheckout, getBreakMinutes(breaks.length > 0 ? breaks : [])) || "-";
+
+        let workedMinutes = 0;
+        if (checkIns[0] && effectiveCheckout) {
+            const start = moment.utc(checkIns[0], "HH:mm:ss");
+            let end = moment.utc(effectiveCheckout, "HH:mm:ss");
+            if (end.isBefore(start)) end.add(1, "day");
+            const breakMins = getBreakMinutes(breaks);
+            workedMinutes = Math.max(0, Math.round(moment.duration(end.diff(start)).asMinutes() - breakMins));
+        }
+
+        setApproveData({
+            emp_id: rowData?.emp_id,
+            name: rowData?.name || '',
+            work_date: rowData?.date ? dayjs(rowData.date).format('YYYY-MM-DD') : '',
+            attendance_type: 'full',
+            remainingMinutes: rowData?.remainingMinutes || 0,
+            workHoursStr: workHoursStr,
+            workedMinutes: workedMinutes,
+        });
+        setApproveModal(true);
+    };
+
+    const closeApproveModal = () => {
+        setApproveModal(false);
+        setApproveData({
+            emp_id: '',
+            name: '',
+            work_date: '',
+            attendance_type: 'full',
+            remainingMinutes: 0,
+            workHoursStr: '',
+            workedMinutes: 0
+        });
+    };
+
+    const handleApproveSubmit = async (e) => {
+        if (e) e.preventDefault();
+        try {
+            setApproveLoading(true);
+            const request = {
+                emp_id: approveData?.emp_id,
+                work_date: approveData?.work_date,
+                attendance_type: approveData?.attendance_type, // 'full' or 'half'
+                name: approveData?.name || ''
+            };
+            const response = await approveFullDay(request);
+            if (
+                String(response?.code) === "1" ||
+                response?.status === true ||
+                response?.code === Codes.SUCCESS ||
+                response?.status_code === Codes.SUCCESS
+            ) {
+                TOAST_SUCCESS(response?.message || 'Attendance approved successfully');
+                closeApproveModal();
+                // Refresh attendance list
+                const fetchRequest = {
+                    start_date: startDate ? formatDateDyjs(startDate, DateFormat.DATE_LOCAL_DASH_TIME_FORMAT) : null,
+                    end_date: endDate ? formatDateDyjs(endDate, DateFormat.DATE_LOCAL_DASH_TIME_FORMAT) : null,
+                    employee_id: selectedOption?.id || (localEMPID ? localEMPID : ""),
+                    status: selectedOption?.key || "",
+                    emp_leave_company: employeeStatus?.key || (localEmpLeaveCompany ? localEmpLeaveCompany : "0"),
+                    is_intern: internStatus?.key || "",
+                };
+                dispatch(getlistAttendanceThunk(fetchRequest));
+            } else {
+                TOAST_ERROR(response?.message || 'Failed to update attendance');
+            }
+        } catch (error) {
+            TOAST_ERROR(error?.response?.data?.message || 'Something went wrong');
+        } finally {
+            setApproveLoading(false);
+        }
+    };
+
     const handleSelect = (option) => {
         setSelectedOption(option);
         setPage(1);
@@ -359,17 +459,20 @@ export default function ManageAttendance() {
 
     const onChangeApiCalling = async (data) => {
         try {
+            const resolvedIsIntern = data?.hasOwnProperty('is_intern') ? data.is_intern : (internStatus?.key || "");
             const request = {
                 start_date: data?.start_date ? formatDateDyjs(data.start_date, DateFormat.DATE_LOCAL_DASH_TIME_FORMAT) : null,
                 end_date: data?.end_date ? formatDateDyjs(data.end_date, DateFormat.DATE_LOCAL_DASH_TIME_FORMAT) : null,
                 employee_id: data?.employee_id || "",
-                emp_leave_company: data?.emp_leave_company || "0",
-                is_intern: data?.hasOwnProperty('is_intern') ? data.is_intern : (internStatus?.key || "")
+                emp_leave_company: data?.emp_leave_company || employeeStatus?.key || "0",
             };
+            if (resolvedIsIntern !== "" && resolvedIsIntern !== null && resolvedIsIntern !== undefined) {
+                request.is_intern = resolvedIsIntern;
+            }
             await dispatch(getlistAttendanceThunk(request));
-            await setLocalDateFunction(data?.start_date, data.end_date, data?.employee_id, data?.emp_leave_company)
+            await setLocalDateFunction(data?.start_date, data.end_date, data?.employee_id, data?.emp_leave_company || employeeStatus?.key || "0")
             const request2 = {
-                emp_leave_company: data?.emp_leave_company || "0",
+                emp_leave_company: data?.emp_leave_company || employeeStatus?.key || "0",
             };
             dispatch(getCustomerListThunk(request2));
         } finally {
@@ -416,8 +519,8 @@ export default function ManageAttendance() {
 
         setStartDate(sDate)
         setEndDate(eDate)
-        setInternStatus(INTERN_FILTER_OPTIONS[1])
-        onChangeApiCalling({ start_date: sDate, end_date: eDate, is_intern: "0" });
+        setInternStatus(INTERN_FILTER_OPTIONS[0])
+        onChangeApiCalling({ start_date: sDate, end_date: eDate, is_intern: "" });
     }
 
     const setLocalDateFunction = (sDate, eDate, emp_id, emp_leave_company) => {
@@ -426,7 +529,11 @@ export default function ManageAttendance() {
         setEndDate(eDate)
 
         emp_leave_company && localStorage.setItem(Constatnt?.EMP_LEAVE_COMPANY, JSON.stringify(emp_leave_company));
-        emp_id && localStorage.setItem(Constatnt?.EMP_ID, JSON.stringify(emp_id ? emp_id : ""));
+        if (emp_id) {
+            localStorage.setItem(Constatnt?.EMP_ID, JSON.stringify(emp_id));
+        } else {
+            localStorage.removeItem(Constatnt?.EMP_ID);
+        }
         sDate && localStorage.setItem(Constatnt?.START_DATE, JSON.stringify(sDate));
         eDate && localStorage.setItem(Constatnt?.END_DATE, JSON.stringify(eDate));
 
@@ -754,13 +861,18 @@ export default function ManageAttendance() {
                                         {rowData?.checkInTimes[0]?.length > 0 ? momentTimeFormate(rowData?.checkInTimes[0], TimeFormat.TIME_12_HOUR_FORMAT) || '-' : "-"} </span>
                                 )} />
 
-                                <Column field="checkInTimes" header="Check Out" style={{ minWidth: '10rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.checkOutTimes[0]?.length > 0 ? momentTimeFormate(rowData?.checkOutTimes[0], TimeFormat.TIME_12_HOUR_FORMAT) || '-' : "-"} </span>
-                                )} />
+                                <Column field="checkInTimes" header="Check Out" style={{ minWidth: '10rem' }} body={(rowData) => {
+                                    const hasRemaining = Number(rowData?.remainingMinutes) > 0;
+                                    const checkoutVal = (hasRemaining && rowData?.actual_checkout)
+                                        ? rowData?.actual_checkout
+                                        : (rowData?.checkOutTimes?.[0] || null);
 
-                                {/* <Column field="checkInTimes" header="Work Hours" style={{ minWidth: '10rem' }} body={(rowData) => (
-                                    <span className=''>{checkOutTimes?.checkOutTimes?.length > 0  rowData?.checkInTimes[0]?.length > 0 ? getWorkingHours(rowData?.checkInTimes[0], rowData?.checkOutTimes[0], getBreakMinutes(rowData?.breaks?.length > 0 ? rowData?.breaks : [] || 0)) || '-' : "-"} </span>
-                                )} /> */}
+                                    return (
+                                        <span className='me-2'>
+                                            {checkoutVal ? momentTimeFormate(checkoutVal, TimeFormat.TIME_12_HOUR_FORMAT) || '-' : "-"}
+                                        </span>
+                                    );
+                                }} />
 
                                 <Column
                                     field="checkInTimes"
@@ -771,15 +883,20 @@ export default function ManageAttendance() {
                                         const checkOuts = rowData?.checkOutTimes || [];
                                         const breaks = rowData?.breaks || [];
 
+                                        const hasRemaining = Number(rowData?.remainingMinutes) > 0;
+                                        const effectiveCheckout = (hasRemaining && rowData?.actual_checkout)
+                                            ? rowData?.actual_checkout
+                                            : (checkOuts[0] || null);
+
                                         const isToday = new Date(rowData?.date).toDateString() === new Date().toDateString();
 
                                         // Condition: If today and no checkout → show "-"
-                                        if (!isToday && checkOuts.length === 0) {
+                                        if (!isToday && !effectiveCheckout) {
                                             return <span>-</span>;
                                         }
 
-                                        // Final calculation
-                                        const workHours = getWorkingHours(checkIns[0], checkOuts[0], getBreakMinutes(breaks.length > 0 ? breaks : [])) || "-";
+                                        // Final calculation using effectiveCheckout (actual_checkout when remainingMinutes > 0)
+                                        const workHours = getWorkingHours(checkIns[0], effectiveCheckout, getBreakMinutes(breaks.length > 0 ? breaks : [])) || "-";
                                         return <span>{workHours}</span>;
                                     }}
                                 />
@@ -787,6 +904,25 @@ export default function ManageAttendance() {
                                 <Column field="checkInTimes" header="Total Break" style={{ minWidth: '10rem' }} body={(rowData) => (
                                     <span className=''>{rowData.breaks?.length > 0 ? getBreakMinutes(rowData.breaks) + 'm' : '-'} </span>
                                 )} />
+
+                                <Column
+                                    field="remainingMinutes"
+                                    header="Sett-Time"
+                                    style={{ minWidth: '7.5rem', whiteSpace: 'nowrap' }}
+                                    headerStyle={{ whiteSpace: 'nowrap' }}
+                                    body={(rowData) => {
+                                        const remMins = Number(rowData?.remainingMinutes) || 0;
+                                        if (remMins <= 0) return <span>-</span>;
+                                        const remHours = Math.floor(remMins / 60);
+                                        const remMinutes = remMins % 60;
+                                        const formatted = remHours > 0 ? `${remHours}h ${remMinutes}m` : `${remMinutes}m`;
+                                        return (
+                                            <span className="badge bg-warning-subtle text-warning fw-bold px-2 py-1" style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>
+                                                {formatted}
+                                            </span>
+                                        );
+                                    }}
+                                />
 
                                 <Column field="type" sortable data-pc-section="root" header="Day Type" style={{ minWidth: '8rem' }} body={(rowData) => (
                                     <>
@@ -816,26 +952,85 @@ export default function ManageAttendance() {
                                     </>
                                 )} />
 
-                                <Column field="status" header="Action" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <div className="action-btn">
-                                        {
-                                            getLocalStorageItem(Constatnt?.ROLE_KEY) == Constatnt?.ADMIN && <a className="text-custom-theam edit cursor_pointer cursor_pointer me-1" onClick={() => { openAttendanceModel(rowData) }} >
-                                                <i class="ti ti-edit fs-7"></i>
-                                            </a>
-                                        }
-                                        <Link onClick={() => {
-                                            if (rowData?.breaks?.length > 0) {
-                                                openModelFunc(rowData);
-                                            }
-                                        }}
-                                            state={rowData}
-                                            className={`text-info edit ${rowData?.breaks?.length > 0 ? "cursor_pointer text-custom-theam" : "disabled-status"}`}
-                                        >
-                                            <i className="ti ti-eye fs-7" />
-                                        </Link>
+                                <Column field="status" header="Action" style={{ minWidth: '7rem' }} body={(rowData) => {
+                                    const isGreater = Number(rowData?.remainingMinutes) > 0;
+                                    const rowDateStr = rowData?.date ? moment(rowData.date).format('YYYY-MM-DD') : null;
+                                    const todayStr = moment().format('YYYY-MM-DD');
+                                    const isToday = rowDateStr === todayStr;
 
-                                    </div>
-                                )} />
+                                    // Work hours calculation for action disabled condition
+                                    const checkIns = rowData?.checkInTimes || [];
+                                    const checkOuts = rowData?.checkOutTimes || [];
+                                    const breaks = rowData?.breaks || [];
+                                    const effectiveCheckout = (isGreater && rowData?.actual_checkout)
+                                        ? rowData?.actual_checkout
+                                        : (checkOuts[0] || null);
+
+                                    let workedMinutes = 0;
+                                    let hasWorkHours = false;
+                                    if (checkIns[0] && effectiveCheckout) {
+                                        const start = moment.utc(checkIns[0], "HH:mm:ss");
+                                        let end = moment.utc(effectiveCheckout, "HH:mm:ss");
+                                        if (end.isBefore(start)) end.add(1, "day");
+                                        const breakMins = getBreakMinutes(breaks);
+                                        workedMinutes = Math.max(0, Math.round(moment.duration(end.diff(start)).asMinutes() - breakMins));
+                                        hasWorkHours = workedMinutes > 0;
+                                    }
+
+                                    // 8 hours 20 minutes = 500 minutes
+                                    const isFullDayCompleted = workedMinutes >= 500;
+                                    const isNoWorkHours = !hasWorkHours; // Work Hours "-" અથવા 0
+
+                                    // Disabled conditions:
+                                    // 1. Aajno running day hoy
+                                    // 2. remainingMinutes > 0 hoy
+                                    // 3. Work hours 8:20 (500 mins) pura thai gaya hoy
+                                    // 4. Work hours "-" hoy (no work recorded)
+                                    const isDisabled = isToday || isGreater || isFullDayCompleted || isNoWorkHours;
+
+                                    const tooltipText = isToday
+                                        ? "Disabled (Today is running, settlement not allowed)"
+                                        : isFullDayCompleted
+                                            ? "Disabled (8h 20m already fulfilled)"
+                                            : isNoWorkHours
+                                                ? "Disabled (No work hours recorded)"
+                                                : isGreater
+                                                    ? `Disabled (Remaining: ${rowData?.remainingMinutes} mins)`
+                                                    : "Mark as Full/Half Day";
+
+                                    return (
+                                        <div className="action-btn d-flex align-items-center">
+                                            <a
+                                                className={`edit me-2 ${!isDisabled ? "text-success cursor_pointer" : "text-muted disabled-status opacity-50"}`}
+                                                style={!isDisabled ? {} : { cursor: 'not-allowed', pointerEvents: 'none' }}
+                                                onClick={() => {
+                                                    if (!isDisabled) {
+                                                        openApproveModal(rowData);
+                                                    }
+                                                }}
+                                                title={tooltipText}
+                                            >
+                                                <i className="ti ti-calendar-check fs-7"></i>
+                                            </a>
+                                            {
+                                                getLocalStorageItem(Constatnt?.ROLE_KEY) == Constatnt?.ADMIN && <a className="text-custom-theam edit cursor_pointer me-2" onClick={() => { openAttendanceModel(rowData) }} title="Edit Attendance" >
+                                                    <i className="ti ti-edit fs-7"></i>
+                                                </a>
+                                            }
+                                            <Link onClick={() => {
+                                                if (rowData?.breaks?.length > 0) {
+                                                    openModelFunc(rowData);
+                                                }
+                                            }}
+                                                state={rowData}
+                                                title="View Details"
+                                                className={`text-info edit me-2 ${rowData?.breaks?.length > 0 ? "cursor_pointer text-custom-theam" : "disabled-status"}`}
+                                            >
+                                                <i className="ti ti-eye fs-7" />
+                                            </Link>
+                                        </div>
+                                    );
+                                }} />
 
                             </DataTable>
 
@@ -1243,6 +1438,163 @@ export default function ManageAttendance() {
                     </Model >
                 )
             }
+
+            {/* Attendance Settlement Modal */}
+            <div className={`modal custom-modal ${approveModal ? "fade show d-block" : "d-none"}`}
+                id="approveFullDayModal" tabIndex={-1} role="dialog" aria-labelledby="approveFullDayModalTitle" aria-hidden="true"
+                style={{ zIndex: 1055, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+                <div className="modal-dialog modal-md modal-dialog-centered" role="document">
+                    <div className="modal-content border-0 shadow-lg" style={{ backgroundColor: '#ffffff', borderRadius: '10px', overflow: 'hidden' }}>
+                        <div className="modal-header text-white d-flex align-items-center justify-content-between px-4 py-3" style={{ backgroundColor: '#1F7494', borderBottom: 'none' }}>
+                            <div className="d-flex align-items-center">
+                                <i className="ti ti-calendar-check fs-5 me-2 text-white"></i>
+                                <div>
+                                    <h5 className="modal-title fs-5 text-white mb-0 fw-bold">Attendance Settlement</h5>
+                                    <small className="text-white" style={{ fontSize: '13px', opacity: 0.9 }}>
+                                        {approveData?.name ? `${approveData?.name} • ${approveData?.work_date}` : ''}
+                                    </small>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className="d-flex align-items-center justify-content-center border-0 p-1 rounded-circle"
+                                style={{
+                                    cursor: 'pointer',
+                                    backgroundColor: 'transparent',
+                                    color: '#ffffff',
+                                    lineHeight: 1,
+                                    outline: 'none',
+                                    transition: 'background-color 0.2s ease'
+                                }}
+                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)'}
+                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                onClick={closeApproveModal}
+                                aria-label="Close"
+                                title="Close"
+                            >
+                                <IoClose style={{ color: '#ffffff', fontSize: '24px' }} />
+                            </button>
+                        </div>
+
+                        <div className="modal-body p-4" style={{ backgroundColor: '#ffffff' }}>
+                            <form onSubmit={handleApproveSubmit}>
+                                {/* Employee Info Header Card */}
+                                <div className="p-3 mb-3 rounded-3 border" style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }}>
+                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                        <span className="text-muted" style={{ fontSize: '13px' }}>Employee Name:</span>
+                                        <span className="fw-bold text-dark fs-3 text-capitalize">{approveData?.name || '-'}</span>
+                                    </div>
+                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                        <span className="text-muted" style={{ fontSize: '13px' }}>Work Date:</span>
+                                        <span className="fw-semibold text-dark fs-3">{approveData?.work_date || '-'}</span>
+                                    </div>
+                                    <div className="d-flex justify-content-between align-items-center">
+                                        <span className="text-muted" style={{ fontSize: '13px' }}>Current Worked Hours:</span>
+                                        <span className="badge fw-bold px-2 py-1" style={{ backgroundColor: '#e2e8f0', color: '#1e293b', fontSize: '12px' }}>
+                                            {approveData?.workHoursStr || '-'}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {/* Settlement Calculation Info Box */}
+                                {(() => {
+                                    const targetMinutes = approveData?.attendance_type === 'half' ? 300 : 500; // 5h (300m) or 8h 20m (500m)
+                                    const targetLabel = approveData?.attendance_type === 'half' ? '5h 00m (Half Day)' : '8h 20m (Full Day)';
+                                    const currentMins = approveData?.workedMinutes || 0;
+                                    const diffMins = targetMinutes - currentMins;
+
+                                    const diffHours = Math.floor(Math.abs(diffMins) / 60);
+                                    const diffRemMins = Math.abs(diffMins) % 60;
+                                    const diffStr = diffHours > 0 ? `${diffHours}h ${diffRemMins}m` : `${diffRemMins}m`;
+
+                                    return (
+                                        <div className="p-3 mb-3 rounded-3 border" style={{ backgroundColor: '#f0f9ff', borderColor: '#bae6fd' }}>
+                                            <div className="d-flex align-items-center justify-content-between mb-2">
+                                                <span className="fw-bold" style={{ fontSize: '13px', color: '#1F7494' }}>
+                                                    <i className="ti ti-calculator me-1"></i> Settlement Calculation
+                                                </span>
+                                                <span className="badge px-2 py-1 text-white fw-semibold" style={{ backgroundColor: '#1F7494', fontSize: '11px' }}>
+                                                    Target: {targetLabel}
+                                                </span>
+                                            </div>
+
+                                            {diffMins > 0 ? (
+                                                <div className="d-flex align-items-center justify-content-between pt-2 border-top" style={{ borderColor: '#e0f2fe' }}>
+                                                    <span className="text-secondary fw-medium" style={{ fontSize: '13px' }}>Settlement Required:</span>
+                                                    <span className="fw-bold text-danger fs-3">
+                                                        +{diffStr} ({diffMins} mins)
+                                                    </span>
+                                                </div>
+                                            ) : (
+                                                <div className="d-flex align-items-center justify-content-between pt-2 border-top" style={{ borderColor: '#e0f2fe' }}>
+                                                    <span className="text-secondary fw-medium" style={{ fontSize: '13px' }}>Status:</span>
+                                                    <span className="fw-bold text-success fs-3">
+                                                        Target already fulfilled (Completed)
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
+
+                                <div className="mb-4">
+                                    <label className="form-label fw-semibold text-dark">
+                                        Settlement Type <span className="text-danger">*</span>
+                                    </label>
+                                    <select
+                                        className="form-control"
+                                        value={approveData?.attendance_type}
+                                        onChange={(e) => setApproveData({ ...approveData, attendance_type: e.target.value })}
+                                        style={{ height: '42px', borderColor: '#cbd5e1' }}
+                                    >
+                                        <option value="full">Full Day (Target: 8 Hours 20 Mins)</option>
+                                        <option value="half">Half Day (Target: 5 Hours)</option>
+                                    </select>
+                                    <small className="text-muted mt-1 d-block" style={{ fontSize: '12px' }}>
+                                        Select Full Day (8h 20m) or Half Day (5h) to settle the remaining attendance.
+                                    </small>
+                                </div>
+
+                                {(() => {
+                                    const targetMinutes = approveData?.attendance_type === 'half' ? 300 : 500;
+                                    const currentMins = approveData?.workedMinutes || 0;
+                                    const isTargetFulfilled = currentMins >= targetMinutes;
+                                    const isButtonDisabled = approveLoading || isTargetFulfilled;
+
+                                    return (
+                                        <div className="modal-footer justify-content-center border-0 p-0 mt-3">
+                                            <button
+                                                type="button"
+                                                className="btn bg-white fw-bold px-4"
+                                                style={{ border: '1.5px solid #1F7494', color: '#1F7494', borderRadius: '5px', cursor: 'pointer' }}
+                                                onClick={closeApproveModal}
+                                                disabled={approveLoading}
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                className="btn fw-bold px-4 text-white"
+                                                style={{
+                                                    borderRadius: '5px',
+                                                    backgroundColor: isTargetFulfilled ? '#94a3b8' : '#1F7494',
+                                                    borderColor: isTargetFulfilled ? '#94a3b8' : '#1F7494',
+                                                    cursor: isButtonDisabled ? 'not-allowed' : 'pointer',
+                                                    opacity: isTargetFulfilled ? 0.7 : 1
+                                                }}
+                                                disabled={isButtonDisabled}
+                                                title={isTargetFulfilled ? "Target hours already completed. Settlement not required." : ""}
+                                            >
+                                                {approveLoading ? 'Submitting...' : 'Approve Settlement'}
+                                            </button>
+                                        </div>
+                                    );
+                                })()}
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </>
     )
 

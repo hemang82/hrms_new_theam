@@ -375,6 +375,20 @@ const Slidebar = () => {
                                             <span className="hide-menu">Saturday</span>
                                         </Link>
                                     </li>
+
+                                    <li className="sidebar-item">
+                                        <a
+                                            href="https://hrmsserver.ipotrending.com/letterhead_generator.html"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="sidebar-link"
+                                        >
+                                            <div className="round-16 d-flex align-items-center justify-content-center">
+                                                <i className="ti ti-circle" />
+                                            </div>
+                                            <span className="hide-menu">Letterhead</span>
+                                        </a>
+                                    </li>
                                 </ul>
                             </li>
 

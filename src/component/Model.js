@@ -5,7 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { closeModel } from '../config/commonFunction';
 import { ModelName } from '../config/commonVariable';
 
-const Model = ({ children }) => {
+const Model = ({ children, title }) => {
     const navigate = useNavigate();
     const location = useLocation();
     const dispatch = useDispatch()
@@ -20,15 +20,18 @@ const Model = ({ children }) => {
                 aria-labelledby="exampleModalLabel"
                 aria-hidden="true"
             >
-                <form>
-                    <div className={ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType ? "modal-dialog modal-md modal-dialog-centered" : "modal-dialog modal-lg modal-dialog-centered"}>
-                        <div className={ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType ? "modal-content modal-filled" : "modal-content"}>
+                <form style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+                    <div 
+                        className={ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType ? "modal-dialog modal-md modal-dialog-centered" : ModelName.EDIT_SALARY_MODEL === modalType ? "modal-dialog modal-dialog-centered" : "modal-dialog modal-lg modal-dialog-centered"}
+                        style={ModelName.EDIT_SALARY_MODEL === modalType ? { width: '500px', maxWidth: '95vw', margin: 'auto' } : {}}
+                    >
+                        <div className={ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType ? "modal-content modal-filled" : "modal-content shadow"}>
 
                             {/* {
                                 ModelName.DELETE_MODEL !== modalType && (<> */}
-                            <div className="modal-header d-flex align-items-center">
-                                <h4 className="modal-title" id="myLargeModalLabel">
-                                    {/* Post Title */}
+                            <div className={`modal-header d-flex align-items-center ${ModelName.EDIT_SALARY_MODEL === modalType ? 'border-bottom' : ''}`}>
+                                <h4 className="modal-title text-custom-theam fw-bold" id="myLargeModalLabel">
+                                    {title}
                                 </h4>
                                 <button
                                     type="button"

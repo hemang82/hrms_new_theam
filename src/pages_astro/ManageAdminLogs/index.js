@@ -65,7 +65,10 @@ export default function ManageSalary() {
         }
         adminLogs().then((response) => {
             if (response?.code == Codes?.SUCCESS) {
-                setAdminLogsList(response?.data)
+                const filteredLogs = (response?.data || []).filter(
+                    (item) => !item?.created_at || !dayjs(item.created_at).isSame(dayjs(), 'day')
+                );
+                setAdminLogsList(filteredLogs)
             } else {
                 setAdminLogsList([])
             }

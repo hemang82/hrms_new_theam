@@ -146,7 +146,7 @@ export default function ManageEMISchedule() {
                 updateHolidays(request).then((response) => {
                     if (response?.code == Codes.SUCCESS) {
                         TOAST_SUCCESS(response?.message)
-                        navigat(PATHS?.HOLIDAYS_LIST)
+                        navigat(PATHS?.HOLIDAYS_LIST); fetchData();
                         setIs_Edit(false)
                         setScheduleModel(false)
                         setHolidayDate(dayjs())
@@ -167,7 +167,7 @@ export default function ManageEMISchedule() {
                 addHolidays(request).then((response) => {
                     if (response?.code == Codes.SUCCESS) {
                         TOAST_SUCCESS(response?.message)
-                        navigat(PATHS?.HOLIDAYS_LIST)
+                        navigat(PATHS?.HOLIDAYS_LIST); fetchData();
                         setScheduleModel(false)
                         setHolidayDate(dayjs())
                         closeModelFunc();
@@ -204,27 +204,24 @@ export default function ManageEMISchedule() {
                 <Card
                     className={`shadow-sm h-100 rounded-3 border-0 position-relative ${festival?.is_upcoming ? 'green_border' : 'red_border'}`}
                 >
-                    {
-                        festival?.is_upcoming &&
-                        <div className="position-absolute top-0 end-0 m-2 d-flex gap-2">
-                            {/* Edit */}
-                            <button
-                                className="btn btn-sm btn-light shadow-sm rounded-circle"
-                                onClick={() => { editFunction(festival) }}
-                                title="Edit"
-                            >
-                                <i class="ti ti-edit fontSize16 text-custom-theam"></i>
-                            </button>
+                    <div className="position-absolute top-0 end-0 m-2 d-flex gap-2">
+                        {/* Edit */}
+                        <button
+                            className="btn btn-sm btn-light shadow-sm rounded-circle"
+                            onClick={() => { editFunction(festival) }}
+                            title="Edit"
+                        >
+                            <i className="ti ti-edit fontSize16 text-custom-theam"></i>
+                        </button>
 
-                            <button
-                                className="btn btn-sm btn-light shadow-sm rounded-circle"
-                                onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(festival) }}
-                                title="Delete"
-                            >
-                                <i className="ti ti-trash fontSize16 text-danger " />
-                            </button>
-                        </div>
-                    }
+                        <button
+                            className="btn btn-sm btn-light shadow-sm rounded-circle"
+                            onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(festival) }}
+                            title="Delete"
+                        >
+                            <i className="ti ti-trash fontSize16 text-danger " />
+                        </button>
+                    </div>
                     <Card.Body className="d-flex flex-column justify-content-center align-items-start p-4">
                         {/* Festival Name */}
                         <h4
@@ -283,7 +280,7 @@ export default function ManageEMISchedule() {
                                             date: date,
                                         });
                                     }}
-                                    disabledDate={disableFutureDates}
+                                    disabledDate={(current) => current && current.year() > dayjs().year() + 1}
                                 />
                             </div>
                             <div className="col-12 col-md-6 col-lg-2">
