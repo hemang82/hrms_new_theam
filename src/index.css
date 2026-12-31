@@ -42,11 +42,10 @@
     background-color: #ebf1f6b0 !important;
   }
 
-  html select {
-    appearance: auto !important;
-    /* covers all prefixes */
-    -webkit-appearance: auto !important;
-    -moz-appearance: auto !important;
+  html select.form-select {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
     cursor: pointer;
   }
 
@@ -357,6 +356,24 @@
 
   }
 
+  /* Ensure soft status badges always win over Bootstrap .text-light regardless of CSS chunk order */
+  html body .status-blue.text-light,
+  html body .status-blue.badge { color: #1F7494 !important; }
+  html body .status-warning.text-light,
+  html body .status-warning.badge { color: #ff9800 !important; }
+  html body .status-yellow.text-light,
+  html body .status-yellow.badge { color: #fbc02d !important; }
+  html body .status-info.text-light,
+  html body .status-info.badge { color: #ffa500 !important; }
+  html body .status-success.text-light,
+  html body .status-success.badge { color: #1d8149 !important; }
+  html body .status-danger.text-light,
+  html body .status-danger.badge { color: #c82333 !important; }
+  html body .status-bounce.text-light,
+  html body .status-bounce.badge { color: #7c3aed !important; }
+  html body .status-grey.text-light,
+  html body .status-grey.badge { color: #6b7280 !important; }
+
   .transection-tab .accordion-button::after {
     display: none !important;
   }
@@ -539,7 +556,7 @@
   }
 
   .custom-quill .ql-editor {
-    font-family: 'Poppins', sans-serif !important;
+    font-family: var(--font-sans), "Manrope", sans-serif !important;
     font-size: 14px;
     /* optional */
     line-height: 1.6;
@@ -552,7 +569,7 @@
     background-color: #fafafa;
     border-radius: 8px;
     min-height: 120px;
-    font-family: 'Poppins', sans-serif;
+    font-family: var(--font-sans), "Manrope", sans-serif;
     color: #374151;
     /* text-gray-700 */
     font-size: 14px;

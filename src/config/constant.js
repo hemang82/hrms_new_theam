@@ -17,8 +17,8 @@ const Constatnt = {
     IV: process.env.REACT_APP_IV,
 
     BASE_URL: 'assets/images/page-images/',
-    LANGUAGE: localStorage.getItem('language') == 'gu' ? localStorage.getItem('language') : 'en',
-    per_page: 10,
+    LANGUAGE: typeof window !== 'undefined' && localStorage.getItem('language') == 'gu' ? localStorage.getItem('language') : 'en',
+    per_page: 15,
     POET_LOGO: 'https://sha3ri-dev.s3.me-south-1.amazonaws.com/profile_image/1726821004260.png',
     APP_LOGO: LOGO,
     DEFAULT_IMAGE: "https://jain-fintech-assets.s3.us-east-1.amazonaws.com/profile_image/1747048240510.webp",
@@ -58,15 +58,15 @@ const Constatnt = {
 
 // # ----------------------------- S3 bucket keys --------------------------------------
 
-export const PUBLIC_URL = process.env.PUBLIC_URL;
+export const PUBLIC_URL = process.env.PUBLIC_URL || '';
 export const AWS_STORAGE_BUCKET_NAME = process.env.REACT_APP_AWS_STORAGE_BUCKET_NAME;
 export const AWS_ACCESS_KEY_ID = process.env.REACT_APP_AWS_ACCESS_KEY_ID;
 export const AWS_SECRET_ACCESS_KEY = process.env.REACT_APP_AWS_SECRET_ACCESS_KEY;
 export const AWS_S3_REGION_NAME = process.env.REACT_APP_AWS_S3_REGION_NAME;
 
 export const SEARCH_DELAY = 500;
-export const PER_PAGE_DATA = 10;
-export const COUNT_PER_PAGE = 10;
+export const PER_PAGE_DATA = 15;
+export const COUNT_PER_PAGE = 15;
 
 export const AwsFolder = {
     PROFILE_IMAGE: 'profile_image',

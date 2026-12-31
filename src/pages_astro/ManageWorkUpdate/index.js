@@ -1,18 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $ from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { EditDailyWork, DailyTaskList, AddDailyTask, DeleteDailyWork } from '../../utils/api.services';
 import { TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getDailyTaskListThunk, setLoader, updateDailyTaskList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getDailyTaskListThunk, setLoader, updateDailyTaskList } from '../../Store/slices/MasterSlice';
 import Constatnt, { Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, dayjsDateFormat, dayjsNormalDateFormat, disableFutureDates, formatDate, formatDateDyjs, getAllStatusObject, getLoanStatusObject, momentDateFormat, momentNormalDateFormat, openModel, QuillContentRowWise, textInputValidation } from '../../config/commonFunction';
@@ -22,10 +19,13 @@ import Pagination from '../../component/Pagination';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, STATUS_COLORS } from '../../config/commonVariable';
 import { IoAddCircleOutline } from 'react-icons/io5';
 import { Controller, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ExecutiveFilterBar from '../../components/ui/ExecutiveFilterBar';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
-import ReactQuill from 'react-quill';
-import "react-quill/dist/quill.snow.css";
+import ReactQuill from 'react-quill-new';
+import "react-quill-new/dist/quill.snow.css";
 
 export default function ManageWorkUpdate() {
 
@@ -38,8 +38,10 @@ export default function ManageWorkUpdate() {
         },
     });
 
-    const { dailyTaskList: { data: dailyTaskList }, } = useSelector((state) => state.masterslice);
+    const { dailyTaskList: { data: dailyTaskList }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
+    const isDailyLoading = (loadingByKey?.dailyTaskList || 0) > 0;
+    const [first, setFirst] = useState(0);
 
     const [loading, setLoading] = useState(false);
     const [globalFilterValue, setGlobalFilterValue] = useState('');
@@ -47,7 +49,7 @@ export default function ManageWorkUpdate() {
     const [filters, setFilters] = useState({ global: { value: '' } });
     const [sortField, setSortField] = useState('created_at');
     const [sortOrder, setSortOrder] = useState(-1);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
     const [page, setPage] = useState(1);
     const [startDate, setStartDate] = useState(dayjs().startOf("month")); // ✅ 1st day of month
     const [endDate, setEndDate] = useState(dayjs());
@@ -72,11 +74,8 @@ export default function ManageWorkUpdate() {
     };
 
     useEffect(() => {
-        // if (!hasInitialLoaded.current) {
-        //     hasInitialLoaded.current = true;
-        //     return; // Skip first effect run
-        // }
-        if (dailyTaskList?.length === 0) {
+        const last = lastFetched?.dailyTaskList || 0;
+        if (!dailyTaskList || dailyTaskList.length === 0 || Date.now() - last > STALE_MS) {
             fetchData();
         }
     }, []);
@@ -202,146 +201,207 @@ export default function ManageWorkUpdate() {
                 <SubNavbar title={"Daily Work Update List"} header={'Daily Work Update List'} />
 
                 <div className="widget-content searchable-container list">
-                    <div className="card card-body mb-2 p-3">
-                        <div className="row g-2">
-
-                            <div className="col-12 col-md-6 col-lg-3">
-                                <div className="position-relative mt-4 w-100">
-                                    <input
-                                        type="text"
-                                        className="form-control ps-5 "
-                                        id="input-search"
-                                        placeholder="Search work update ..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
-                                </div>
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-1 mb-2 mb-md-0">
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-4">
-                            </div>
-
-                            {/* Start Date */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">Start Date</label>
+                    {/* Executive Two-Row Filter Bar (Option B Desktop / Option C Mobile) */}
+                    <ExecutiveFilterBar
+                        searchValue={globalFilterValue}
+                        onSearchChange={(e) => { setFirst(0); onGlobalFilterChange(e); }}
+                        onSearchClear={() => { setFirst(0); onGlobalFilterChange({ target: { value: '' } }); }}
+                        searchPlaceholder="Search work update..."
+                        filters={
+                            <div className="d-flex align-items-center" style={{ gap: '6px' }}>
                                 <DatePicker
-                                    className="custom-datepicker w-100 p-2"
+                                    className="custom-datepicker"
                                     format={DateFormat?.DATE_FORMAT}
                                     value={startDate}
+                                    placeholder="Start Date"
+                                    style={{ height: '40px', minHeight: '40px', width: '130px', borderRadius: '10px', backgroundColor: '#FFFFFF' }}
                                     onChange={(date) => {
                                         setStartDate(date);
                                         setEndDate(null);
                                     }}
                                     disabledDate={disableFutureDates}
                                 />
-                            </div>
-
-                            {/* End Date */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">End Date</label>
+                                <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
                                 <DatePicker
-                                    className="custom-datepicker w-100 p-2"
+                                    className="custom-datepicker"
                                     format={DateFormat?.DATE_FORMAT}
                                     value={endDate}
+                                    placeholder="End Date"
+                                    style={{ height: '40px', minHeight: '40px', width: '130px', borderRadius: '10px', backgroundColor: '#FFFFFF' }}
                                     onChange={(end_date) => {
                                         setEndDate(end_date);
+                                        setFirst(0);
                                         setPage(1);
                                         onChangeApiCalling({
                                             end_date: end_date,
                                             start_date: startDate,
                                             status: ""
-                                        })
+                                        });
                                     }}
                                     disabled={!startDate}
                                     disabledDate={disabledEndDate}
                                 />
                             </div>
+                        }
+                        chips={
+                            startDate && endDate
+                                ? [{
+                                    key: 'range',
+                                    label: `${dayjs(startDate).format('DD MMM')} – ${dayjs(endDate).format('DD MMM')}`,
+                                    tone: 'teal',
+                                    onRemove: () => {
+                                        setStartDate(null);
+                                        setEndDate(null);
+                                        setFirst(0);
+                                        onChangeApiCalling({ start_date: null, end_date: null });
+                                    },
+                                }]
+                                : []
+                        }
+                        activeFilterCount={startDate && endDate ? 1 : 0}
+                        onClearAll={() => {
+                            setStartDate(null);
+                            setEndDate(null);
+                            setFirst(0);
+                            onGlobalFilterChange({ target: { value: '' } });
+                            onChangeApiCalling({ start_date: null, end_date: null });
+                        }}
+                    />
 
-                        </div>
+                    {/* Mobile Cards (< 768px) */}
+                    <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                        {(loading || isDailyLoading) && (!dailyTaskList || dailyTaskList.length === 0) ? (
+                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                        ) : dailyTaskList?.length > 0 ? (
+                            dailyTaskList.map((rowData, idx) => (
+                                <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '14px', borderRadius: '12px' }}>
+                                    <div className="d-flex align-items-start justify-content-between gap-2 mb-1">
+                                        <div style={{ minWidth: 0 }}>
+                                            <div className="text-truncate" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                {rowData.name || '-'}
+                                            </div>
+                                            <div className="text-truncate" style={{ fontSize: '12.5px', color: '#475569' }}>
+                                                {rowData.title || '-'}
+                                            </div>
+                                        </div>
+                                        <span style={{ fontSize: '11.5px', color: '#64748B', whiteSpace: 'nowrap' }}>
+                                            {momentNormalDateFormat(rowData?.date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '-'}
+                                        </span>
+                                    </div>
+                                    <div className="d-flex align-items-center justify-content-end pt-2" style={{ borderTop: '1px solid #F1F5F9', gap: '8px' }}>
+                                        <div className="action-btn">
+                                            <a className="cursor_pointer" onClick={() => openViewModelFunc(rowData)} title="View Details"><i className="ti ti-eye" /></a>
+                                            <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedWork(rowData) }} title="Delete"><i className="ti ti-trash" /></a>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>Daily work update not found.</div>
+                        )}
                     </div>
 
-                    <div className="card card-body">
-                        <div className="table-responsive">
-                            <DataTable
-                                value={dailyTaskList?.length > 0 ? dailyTaskList : []}
-                                paginator
-                                rows={15}
-                                globalFilter={globalFilterValue}
-                                rowsPerPageOptions={
-                                    dailyTaskList?.length > 50
-                                        ? [20, 30, 50, dailyTaskList?.length]
-                                        : [20, 30, 40]
-                                }
-                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} entries'
-                                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                                loading={loading}
-                                sortField={sortField}
-                                sortOrder={sortOrder}
-                                // onSort={handleSort}
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block' }}>Daily work update not found.</span>}
-                            >
-                                <Column
-                                    field="id"
-                                    header="Id"
-                                    style={{ minWidth: '4rem' }}
-                                    body={(rowData, options) => options.rowIndex + 1}
-                                    sortable
-                                    showFilterMenu={true}
-                                />
-                                <Column
-                                    field="name"
-                                    header="Name"
-                                    style={{ minWidth: '10rem', whiteSpace: 'nowrap', textTransform: 'capitalize' }}
-                                    body={(rowData) => <span className='me-2'>{rowData.name || '-'}</span>}
-                                />
+                    {/* Desktop DataTable */}
+                    <div className="d-none d-md-block">
+                        {(loading || isDailyLoading) && (!dailyTaskList || dailyTaskList.length === 0) ? (
+                            <TableSkeleton variant="table" rows={6} columns={5} withAvatar={false} />
+                        ) : (
+                            <div className="card p-0 overflow-hidden">
+                                <div className="table-responsive">
+                                    <DataTable
+                                        value={dailyTaskList?.length > 0 ? dailyTaskList : []}
+                                        paginator
+                                        first={first}
+                                        rows={perPage}
+                                        onPage={(e) => setFirst(e.first)}
+                                        globalFilter={globalFilterValue}
+                                        globalFilterFields={['name', 'title']}
+                                        currentPageReportTemplate='Showing {first} to {last} of {totalRecords} updates'
+                                        paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                                        paginatorLeft={
+                                            <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                                <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                                <div style={{ width: '76px' }}>
+                                                    <ThemeSelect
+                                                        value={String(perPage)}
+                                                        onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }}
+                                                        style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+                                                    >
+                                                        <option value="10">10</option>
+                                                        <option value="15">15</option>
+                                                        <option value="50">50</option>
+                                                        <option value="100">100</option>
+                                                    </ThemeSelect>
+                                                </div>
+                                            </div>
+                                        }
+                                        sortField={sortField}
+                                        sortOrder={sortOrder}
+                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Daily work update not found.</span>}
+                                    >
+                                        <Column
+                                            field="id"
+                                            header="#"
+                                            style={{ width: '4.5rem', whiteSpace: 'nowrap' }}
+                                            body={(_, options) => (
+                                                <span style={{ fontWeight: 500, color: '#475569' }}>
+                                                    {String(options.rowIndex + 1).padStart(2, '0')}
+                                                </span>
+                                            )}
+                                        />
+                                        <Column
+                                            field="name"
+                                            header="Employee"
+                                            sortable
+                                            style={{ minWidth: '12rem', whiteSpace: 'nowrap', textTransform: 'capitalize' }}
+                                            body={(rowData) => <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>{rowData.name || '-'}</span>}
+                                        />
 
-                                <Column field="date" header="Date" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='me-2'>{momentNormalDateFormat(rowData?.date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '-'}</span>
-                                )} />
+                                        <Column
+                                            field="date"
+                                            header="Date"
+                                            sortable
+                                            style={{ minWidth: '9.5rem', whiteSpace: 'nowrap' }}
+                                            body={(rowData) => (
+                                                <span style={{ color: '#475569', fontSize: '12.5px' }}>
+                                                    {momentNormalDateFormat(rowData?.date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '-'}
+                                                </span>
+                                            )}
+                                        />
 
-                                <Column
-                                    field="title"
-                                    header="Title"
-                                    style={{ minWidth: '10rem', whiteSpace: 'nowrap', textTransform: 'capitalize' }}
-                                    body={(rowData) => <span className='me-2'>{rowData.title || '-'}</span>}
-                                />
+                                        <Column
+                                            field="title"
+                                            header="Title"
+                                            style={{ minWidth: '14rem', textTransform: 'capitalize' }}
+                                            body={(rowData) => <span style={{ color: '#334155', fontSize: '13px' }}>{rowData.title || '-'}</span>}
+                                        />
 
-                                <Column field="status" header="Action" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <div className="action-btn">
-                                        {/* <a
-                                            className={`text-custom-theam edit cursor_pointer me-1`}
-                                            onClick={() => {
-                                                openWorkUpdateModelFunc(rowData);
-                                            }}
-                                        >
-                                            <i className="ti ti-edit fs-7"></i>
-                                        </a> */}
-                                        <Link onClick={() => {
-                                            openViewModelFunc(rowData);
-                                        }}
-                                            state={rowData}
-                                            className={`text-custom-theam edit cursor_pointer`}
-                                        >
-                                            <i className="ti ti-eye fs-7" />
-                                        </Link>
-                                        <a
-                                            className="text-danger delete ms-2 cursor_pointer"
-                                            // onClick={() => { openActionModelFunc(rowData, 'cancel') }}
-                                            onClick={() => {
-                                                openModel(dispatch, ModelName.DELETE_MODEL);
-                                                setSelectedWork(rowData)
-                                            }}
-                                        >
-                                            <i className="ti ti-trash fs-7"></i>
-                                        </a>
-                                    </div>
-                                )} />
-                            </DataTable>
-                        </div>
+                                        <Column
+                                            field="status"
+                                            header="Actions"
+                                            style={{ minWidth: '8rem', whiteSpace: 'nowrap' }}
+                                            body={(rowData) => (
+                                                <div className="action-btn">
+                                                    <a className="cursor_pointer" onClick={() => openViewModelFunc(rowData)} title="View Details">
+                                                        <i className="ti ti-eye" />
+                                                    </a>
+                                                    <a
+                                                        className="delete cursor_pointer"
+                                                        onClick={() => {
+                                                            openModel(dispatch, ModelName.DELETE_MODEL);
+                                                            setSelectedWork(rowData)
+                                                        }}
+                                                        title="Delete Update"
+                                                    >
+                                                        <i className="ti ti-trash" />
+                                                    </a>
+                                                </div>
+                                            )}
+                                        />
+                                    </DataTable>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -349,13 +409,20 @@ export default function ManageWorkUpdate() {
             <div className={`modal custom-modal  ${addWorkUpdateModal ? "fade show d-block " : "d-none"}`}
                 id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
                 <div className="modal-dialog modal-lg modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{isWorkEdit ? 'Edit Work Update' : 'Add Work Update'} </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeWorkUpdateModelFunc() }} />
+                    <div className="modal-content hrms-modal-flex border-0" style={{ borderRadius: '16px' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    {isWorkEdit ? 'Edit Work Update' : 'Add Work Update'}
+                                </h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {isWorkEdit ? 'Update daily work title and summary notes' : 'Log daily work progress, title, and detailed notes'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeWorkUpdateModelFunc() }} />
                         </div>
 
-                        <div className="modal-body">
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
                             <form onSubmit={handleSubmit(onSubmitData)}>
                                 <div className="col-lg-12">
                                     <div className="card-body p-2">
@@ -460,17 +527,18 @@ export default function ManageWorkUpdate() {
                                             </div>
 
                                             {/* Footer */}
-                                            <div className="modal-footer justify-content-center">
+                                            <div className="d-flex justify-content-end align-items-center pt-3 mt-2" style={{ borderTop: '1px solid #EEF2F6', gap: '10px' }}>
                                                 <button
                                                     type="button"
-                                                    className="btn btn-danger"
+                                                    className="btn btn-light"
+                                                    style={{ height: '38px', minWidth: '92px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }}
                                                     onClick={() => {
                                                         closeWorkUpdateModelFunc();
                                                     }}
                                                 >
                                                     Cancel
                                                 </button>
-                                                <button type="submit" className="btn btn-primary">
+                                                <button type="submit" className="btn btn-primary" style={{ height: '38px', minWidth: '112px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }}>
                                                     Submit
                                                 </button>
                                             </div>
@@ -489,55 +557,74 @@ export default function ManageWorkUpdate() {
                 )
             }
 
-            <div className={`modal custom-modal  ${viewModel ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-lg modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">Work Update Details </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeViewModelFunc() }} />
-                        </div>
-                        <div className="modal-body ">
-                            <div className="row m-2">
-                                {[
-                                    { label: "Date", value: momentNormalDateFormat(selectedWork?.date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '-' },
-                                    { label: "Title", value: selectedWork?.title },
-                                    { label: "Work Description", value: QuillContentRowWise(selectedWork?.description ? selectedWork?.description : "") },
-                                ].map((item, index) => (
-
-                                    <div key={index} className={`${item.label == "Work Description" ? 'col-12' : 'col-6'} mb-3 pb-2 border-1 border-bottom`}>
-
-                                        {item.value &&
-                                            <>
-                                                <p className="mb-1 fs-3">{item.label}</p>
-                                                <h6 className="fw-meduim mb-0 fs-4 text-capitalize">{item.value || 'N/A'}</h6>
-                                            </>
-                                        }
-                                    </div>
-                                ))}
-                                {
-                                    selectedWork?.reason &&
-                                    <>
-                                        <div className="col-md-6 mb-4">
-                                            <p className="mb-1 fs-4">Reason</p>
-                                            <h6 className="fw-meduim mb-0 fs-5 text-capitalize">{selectedWork.reason || 'N/A'}</h6>
-                                        </div>
-                                    </>
-                                }
-                                {selectedWork?.admin_reason &&
-                                    <>
-                                        <div className="col-md-6 mb-4">
-                                            <p className="mb-1 fs-4">Admin Reason</p>
-                                            <h6 className="fw-meduim mb-0 fs-5 text-capitalize">{selectedWork.admin_reason || 'N/A'}</h6>
-                                        </div>
-                                    </>
-                                }
-
+            <div className={`modal custom-modal ${viewModel ? "fade show d-block" : "d-none"}`}
+                id="workUpdateDetailsModal" tabIndex={-1} role="dialog" aria-labelledby="workUpdateDetailsModalTitle" aria-hidden="true">
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '580px' }}>
+                    <div className="modal-content hrms-modal-flex border-0" style={{ borderRadius: '16px' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" id="workUpdateDetailsModalTitle" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    Work Update Details
+                                </h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {selectedWork?.name ? `${selectedWork.name} · ` : ''}{momentNormalDateFormat(selectedWork?.date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '—'}
+                                </p>
                             </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeViewModelFunc() }} />
+                        </div>
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
+                            <div className="row g-2 mb-3">
+                                <div className="col-12 col-sm-5">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Date</div>
+                                        <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                                            {momentNormalDateFormat(selectedWork?.date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '—'}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="col-12 col-sm-7">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Title</div>
+                                        <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                                            {selectedWork?.title || '—'}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="hrms-reason-box" style={{ padding: '14px 16px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #EEF2F6' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Work Description</div>
+                                <div>{QuillContentRowWise(selectedWork?.description ? selectedWork.description : "")}</div>
+                            </div>
+
+                            {(selectedWork?.reason || selectedWork?.admin_reason) && (
+                                <div className="row g-2 mt-2">
+                                    {selectedWork?.reason && (
+                                        <div className="col-12 col-sm-6">
+                                            <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #EEF2F6' }}>
+                                                <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase' }}>Reason</div>
+                                                <div style={{ fontSize: '13px', color: '#0F172A' }}>{selectedWork.reason}</div>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {selectedWork?.admin_reason && (
+                                        <div className="col-12 col-sm-6">
+                                            <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: '#EAF4F8', border: '1px solid rgba(31, 116, 148, 0.16)' }}>
+                                                <div style={{ fontSize: '11px', fontWeight: 600, color: '#1F7494', marginBottom: '3px', textTransform: 'uppercase' }}>Admin Reason</div>
+                                                <div style={{ fontSize: '13px', color: '#0F172A' }}>{selectedWork.admin_reason}</div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="modal-footer justify-content-end">
+                            <button type="button" className="btn btn-light" style={{ height: '38px', minWidth: '88px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }} onClick={() => { closeViewModelFunc() }}>Close</button>
                         </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 viewModel && (
                     <div className="modal-backdrop fade show"></div>

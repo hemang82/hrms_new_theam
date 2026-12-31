@@ -1,6 +1,10 @@
 /node_modules
 /build
+/.next
+/out
 *.zip
 # .env
 .vercel
 *.log
+tsconfig.tsbuildinfo
+next-env.d.ts

@@ -1,21 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $, { data } from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, editAttendance, deleteProject, deleteAssignTask, editAssignTask, updateTaskStatus } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_FAILED, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getCustomerListThunk, setLoader, getlistLeavesThunk, updateLeaveList, getlistAttendanceThunk, updateAttendanceList, getProjectListThunk, updateProjectList, getAssignTaskListThunk, updateAssignTaskList, updateAssignTaskStatus } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getCustomerListThunk, setLoader, getlistLeavesThunk, updateLeaveList, getlistAttendanceThunk, updateAttendanceList, getProjectListThunk, updateProjectList, getAssignTaskListThunk, updateAssignTaskList, updateAssignTaskStatus } from '../../Store/slices/MasterSlice';
 import Constatnt, { AwsFolder, Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, convertToUTC, formatDate, formatDateDyjs, formatIndianPrice, getBreakMinutes, getFileNameFromUrl, getLoanStatusObject, getWorkingHours, momentDateFormat, momentNormalDateFormat, momentTimeFormate, openModel, QuillContentRowWise, selectOption, selectOptionCustomer, textInputValidation, truncateWords } from '../../config/commonFunction';
@@ -25,6 +20,9 @@ import Pagination from '../../component/Pagination';
 import { AstroInputTypesEnum, AttendanceStatus, DateFormat, EMPLOYEE_STATUS, getAttendanceStatusColor, getStatus, InputRegex, LEAVE_TYPE_LIST, PAYMENT_STATUS, STATUS_COLORS, TaskStatus, TimeFormat } from '../../config/commonVariable';
 import { RiUserReceivedLine } from 'react-icons/ri';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ExecutiveFilterBar from '../../components/ui/ExecutiveFilterBar';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/en'; // or your locale
@@ -34,7 +32,7 @@ import { PATHS } from '../../Router/PATHS';
 import Spinner from '../../component/Spinner';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
-import cloneDeep from "lodash/cloneDeep";
+const cloneDeep = (value) => JSON.parse(JSON.stringify(value ?? []));
 import { Select } from 'antd';
 
 
@@ -46,9 +44,11 @@ export default function AssignTaskList() {
     let navigat = useNavigate();
     const dispatch = useDispatch();
 
-    const { assignTaskList: { data: assignTaskList } } = useSelector((state) => state.masterslice);
+    const { assignTaskList: { data: assignTaskList }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
     const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
+    const isTaskLoading = (loadingByKey?.assignTaskList || 0) > 0;
+    const [first, setFirst] = useState(0);
 
     const { register, handleSubmit, setValue, clearErrors, reset, watch, control, trigger, formState: { errors }, } = useForm({
         defaultValues: {
@@ -72,7 +72,7 @@ export default function AssignTaskList() {
     const [sortOrder, setSortOrder] = useState(-1);
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
     const [page, setPage] = useState(1);
     const [is_loding, setIs_loading] = useState(false);
     const [updatedAssignTaskList, setUpdateAssignTaskList] = useState([]);
@@ -80,20 +80,34 @@ export default function AssignTaskList() {
     const [employeeStatus, setEmployeeStatus] = useState(EMPLOYEE_STATUS[0]);
 
     useEffect(() => {
-        const request = {
-            emp_leave_company: employeeStatus?.key,
-        };
-        if (customerList?.length === 0) {
-            dispatch(getCustomerListThunk(request));
-        }
         setSelectedOption({})
     }, [])
 
     useEffect(() => {
-        if (assignTaskList?.length == 0) {
-            // dispatch(getAssignTaskListThunk({}));
+        const last = lastFetched?.assignTaskList || 0;
+        if (!assignTaskList || assignTaskList.length === 0 || Date.now() - last > STALE_MS) {
+            dispatch(getAssignTaskListThunk({}));
         }
-    }, [assignTaskList]);
+    }, []);
+
+    const getLastDateValue = (val) => {
+        if (Array.isArray(val)) return val.length > 0 ? val[val.length - 1] : null;
+        return val || null;
+    };
+
+    const renderPriorityBadge = (priority) => {
+        const p = String(priority || '').toLowerCase();
+        const isHigh = p === 'high' || p === 'urgent';
+        const isMedium = p === 'medium';
+        const cls = isHigh ? 'status-danger' : isMedium ? 'status-warning' : 'status-blue';
+        const dot = isHigh ? '#DC2626' : isMedium ? '#D97706' : '#1F7494';
+        return (
+            <span className={`badge status_font ${cls}`}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: dot, display: 'inline-block' }} />
+                {getStatus(priority) || '-'}
+            </span>
+        );
+    };
 
     const updatedData = (taskList, startDate, endDate, priority) => {
 
@@ -308,38 +322,83 @@ export default function AssignTaskList() {
             });
         };
 
-        const getStatusStyle = (statusKey) => {
-            const status = TaskStatus[statusKey];
-            return {
-                backgroundColor: status?.color,
-                color: status?.textColor || '#000',
-                borderRadius: 6,
-                padding: '2px 8px',
-                textAlign: 'center',
-            };
+        const renderStatusItem = (statusKey, isMenu = false) => {
+            const st = TaskStatus[statusKey] || TaskStatus.to_do;
+            if (isMenu) {
+                return (
+                    <div
+                        className="d-flex align-items-center"
+                        style={{
+                            gap: '7px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            color: st.textColor,
+                            backgroundColor: st.color,
+                            border: `1px solid ${st.border || st.color}`,
+                            borderRadius: '7px',
+                            padding: '5px 10px',
+                            width: '100%',
+                        }}
+                    >
+                        <span
+                            style={{
+                                width: '7px',
+                                height: '7px',
+                                borderRadius: '999px',
+                                backgroundColor: st.dot || st.textColor,
+                                flexShrink: 0,
+                                display: 'inline-block',
+                            }}
+                        />
+                        {st.label}
+                    </div>
+                );
+            }
+            return (
+                <span
+                    className="d-inline-flex align-items-center"
+                    style={{
+                        gap: '6px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: st.textColor,
+                    }}
+                >
+                    <span
+                        style={{
+                            width: '7px',
+                            height: '7px',
+                            borderRadius: '999px',
+                            backgroundColor: st.dot || st.textColor,
+                            flexShrink: 0,
+                            display: 'inline-block',
+                        }}
+                    />
+                    {st.label}
+                </span>
+            );
         };
+
+        const currentKey = rowData?.task_status || 'to_do';
 
         return (
             <Select
-                defaultValue={rowData?.task_status || 'open'}
-                style={{ width: 120 }}
+                defaultValue={currentKey}
+                style={{ minWidth: 136 }}
                 onChange={handleChange}
                 dropdownMatchSelectWidth={false}
+                popupClassName="hrms-status-popup"
                 optionLabelProp="label"
-                className="task-status"
-                value={rowData?.task_status || 'open'} // Ensure value is passed to maintain default
+                className={`task-status task-status--${currentKey}`}
+                value={currentKey}
             >
-                {Object.entries(TaskStatus).map(([key, { label, u_key }]) => (<>
-                    {u_key == "task_status" &&
-                        <Option
-                            key={key}
-                            value={key}
-                            label={<div style={getStatusStyle(key)} className='task_list_item'>{label}</div>}
-                        >
-                            <div style={getStatusStyle(key)}>{label}</div>
+                {Object.entries(TaskStatus)
+                    .filter(([, meta]) => meta.u_key === 'task_status')
+                    .map(([key]) => (
+                        <Option key={key} value={key} label={renderStatusItem(key, false)}>
+                            {renderStatusItem(key, true)}
                         </Option>
-
-                    }</>))}
+                    ))}
             </Select>
         );
     };
@@ -366,357 +425,466 @@ export default function AssignTaskList() {
                             ),
                         };
                     });
-                    dispatch(getAssignTaskListThunk({ loader: true }));
+                    // Soft update Redux list instead of full API refetch
+                    const updatedTasks = (assignTaskList || []).map((t) =>
+                        t.task_id === taskData?.task_id
+                            ? {
+                                ...t,
+                                assigned_users: (t.assigned_users || []).map((u) =>
+                                    u.user_id === userData.user_id ? { ...u, status: value } : u
+                                ),
+                            }
+                            : t
+                    );
+                    dispatch(updateAssignTaskList(updatedTasks));
                 } else {
                     TOAST_ERROR(response.message);
                 }
             });
         };
 
-        const getStatusStyle = (statusKey) => {
-            const status = TaskStatus[statusKey];
-            return {
-                backgroundColor: status?.color,
-                color: status?.textColor || '#000',
-                borderRadius: 6,
-                padding: '2px 8px',
-                textAlign: 'center',
-            };
+        const renderStatusItem = (statusKey, isMenu = false) => {
+            const st = TaskStatus[statusKey] || TaskStatus.to_do;
+            if (isMenu) {
+                return (
+                    <div
+                        className="d-flex align-items-center"
+                        style={{
+                            gap: '7px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            color: st.textColor,
+                            backgroundColor: st.color,
+                            border: `1px solid ${st.border || st.color}`,
+                            borderRadius: '7px',
+                            padding: '5px 10px',
+                            width: '100%',
+                        }}
+                    >
+                        <span
+                            style={{
+                                width: '7px',
+                                height: '7px',
+                                borderRadius: '999px',
+                                backgroundColor: st.dot || st.textColor,
+                                flexShrink: 0,
+                                display: 'inline-block',
+                            }}
+                        />
+                        {st.label}
+                    </div>
+                );
+            }
+            return (
+                <span
+                    className="d-inline-flex align-items-center"
+                    style={{
+                        gap: '6px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: st.textColor,
+                    }}
+                >
+                    <span
+                        style={{
+                            width: '7px',
+                            height: '7px',
+                            borderRadius: '999px',
+                            backgroundColor: st.dot || st.textColor,
+                            flexShrink: 0,
+                            display: 'inline-block',
+                        }}
+                    />
+                    {st.label}
+                </span>
+            );
         };
 
-        console.log('selectedAssignTask', selectedAssignTask);
+        const currentUserStatus = userData?.status || 'to_do';
 
         return (
             <Select
-                defaultValue={userData?.status || 'to_do'}
-                style={{ width: 120 }}
+                defaultValue={currentUserStatus}
+                style={{ minWidth: 136 }}
                 onChange={handleChange}
                 dropdownMatchSelectWidth={false}
+                popupClassName="hrms-status-popup"
                 optionLabelProp="label"
-                className="task-status"
-                value={userData?.status || 'to_do'} // Ensure value is passed to maintain default
+                className={`task-status task-status--${currentUserStatus}`}
+                value={currentUserStatus}
             >
-                {Object.entries(TaskStatus).map(([key, { label, u_key }]) => (<>
-                    {u_key == "task_status" &&
-                        <Option
-                            key={key}
-                            value={key}
-                            label={<div style={getStatusStyle(key)} className='task_list_item'>{label}</div>}
-                        >
-                            <div style={getStatusStyle(key)}>{label}</div>
+                {Object.entries(TaskStatus)
+                    .filter(([, meta]) => meta.u_key === 'task_status')
+                    .map(([key]) => (
+                        <Option key={key} value={key} label={renderStatusItem(key, false)}>
+                            {renderStatusItem(key, true)}
                         </Option>
-
-                    }</>))}
+                    ))}
             </Select>
         );
     };
 
     return (
         <>
-            {<Spinner isActive={is_loding} message={'Please Wait'} />}
-
             <div className="container-fluid mw-100">
 
                 <SubNavbar title={"Assign Task List"} header={'Assign Task List'} />
 
                 <div className="widget-content searchable-container list">
 
-                    {/* --------------------- start Contact ---------------- */}
-
-                    <div className="card card-body mb-2 p-3">
-                        <div className="row g-2">
-
-                            <div className="col-12 col-md-6 col-lg-4">
-                                <div className="position-relative mt-4 w-75">
-                                    <input
-                                        type="text"
-                                        className="form-control ps-5 "
-                                        id="input-search"
-                                        placeholder="Search Assign Task ..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
-                                </div>
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2 d-flex flex-column">
-
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">Start Date</label>
+                    {/* Executive Two-Row Filter Bar (Option B Desktop / Option C Mobile) */}
+                    <ExecutiveFilterBar
+                        searchValue={globalFilterValue}
+                        onSearchChange={(e) => { setFirst(0); onGlobalFilterChange(e); }}
+                        onSearchClear={() => { setFirst(0); onGlobalFilterChange({ target: { value: '' } }); }}
+                        searchPlaceholder="Search tasks..."
+                        actions={
+                            <button
+                                type="button"
+                                className="btn btn-primary d-inline-flex align-items-center justify-content-center"
+                                style={{ height: '40px', padding: '0 16px', borderRadius: '10px', fontSize: '12.5px', gap: '6px', whiteSpace: 'nowrap' }}
+                                onClick={() => navigat(PATHS.ADD_ASSIGN_TASK)}
+                            >
+                                <IoAddCircleOutline size={17} />
+                                <span>Assign Task</span>
+                            </button>
+                        }
+                        filters={
+                            <div className="d-flex align-items-center" style={{ gap: '6px' }}>
                                 <DatePicker
-                                    className="custom-datepicker w-100 p-2"
+                                    className="custom-datepicker"
                                     format={DateFormat?.DATE_FORMAT}
                                     value={startDate}
+                                    placeholder="Start Date"
+                                    style={{ height: '40px', minHeight: '40px', width: '130px', borderRadius: '10px', backgroundColor: '#FFFFFF' }}
                                     onChange={(date) => {
                                         setStartDate(date);
                                         setEndDate(null);
                                     }}
                                 />
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">End Date</label>
+                                <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
                                 <DatePicker
-                                    className="custom-datepicker w-100 p-2"
+                                    className="custom-datepicker"
                                     format={DateFormat?.DATE_FORMAT}
                                     value={endDate}
+                                    placeholder="End Date"
+                                    style={{ height: '40px', minHeight: '40px', width: '130px', borderRadius: '10px', backgroundColor: '#FFFFFF' }}
                                     onChange={(end_date) => {
                                         setEndDate(end_date);
+                                        setFirst(0);
                                         setPage(1);
                                         onChangeApiCalling({
                                             end_date: end_date,
                                             start_date: startDate,
-                                        })
+                                        });
                                     }}
                                     disabledDate={disabledEndDate}
                                     disabled={!startDate}
                                 />
                             </div>
+                        }
+                        chips={
+                            startDate && endDate
+                                ? [{
+                                    key: 'range',
+                                    label: `${dayjs(startDate).format('DD MMM')} – ${dayjs(endDate).format('DD MMM')}`,
+                                    tone: 'teal',
+                                    onRemove: () => {
+                                        setStartDate(null);
+                                        setEndDate(null);
+                                        setFirst(0);
+                                        updatedData(assignTaskList);
+                                    },
+                                }]
+                                : []
+                        }
+                        activeFilterCount={startDate && endDate ? 1 : 0}
+                        onClearAll={() => {
+                            setStartDate(null);
+                            setEndDate(null);
+                            setFirst(0);
+                            onGlobalFilterChange({ target: { value: '' } });
+                            updatedData(assignTaskList);
+                        }}
+                    />
 
-                            <div className="col-12 col-md-6 col-lg-2 d-flex flex-column">
-                                <label className="form-label fw-semibold mb-1">&nbsp;</label> {/* placeholder for alignment */}
-                                <button
-                                    type="button"
-                                    className="btn btn-sm btn-info d-flex align-items-center justify-content-center w-100"
-                                    style={{ height: '40px' }}
-                                    onClick={() => navigat(PATHS.ADD_ASSIGN_TASK)}
-                                >
-                                    <IoAddCircleOutline className="me-1" style={{ fontSize: '1.2rem' }} />
-                                    <span className="fw-semibold">Add Assign Task</span>
-                                </button>
-                            </div>
-
-                        </div>
+                    {/* Mobile Cards (< 768px) */}
+                    <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                        {(loading || isTaskLoading) && (!updatedAssignTaskList || updatedAssignTaskList.length === 0) ? (
+                            <TableSkeleton variant="cards" rows={4} withAvatar={false} />
+                        ) : updatedAssignTaskList?.length > 0 ? (
+                            updatedAssignTaskList.map((rowData, idx) => (
+                                <div key={rowData?.task_id || idx} className="hrms-card" style={{ padding: '14px', borderRadius: '12px' }}>
+                                    <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                        <div style={{ minWidth: 0 }}>
+                                            <div className="text-truncate" style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                {truncateWords(rowData?.title) || '-'}
+                                            </div>
+                                            <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                                                {truncateWords(rowData?.project_name) || '-'} · Due {getLastDateValue(rowData?.due_date) ? momentDateFormat(getLastDateValue(rowData.due_date), DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) : '-'}
+                                            </div>
+                                        </div>
+                                        {renderPriorityBadge(rowData?.priority)}
+                                    </div>
+                                    <div className="d-flex align-items-center justify-content-between pt-2" style={{ borderTop: '1px solid #F1F5F9', gap: '8px' }}>
+                                        <StatusColumn rowData={rowData} />
+                                        <div className="action-btn">
+                                            <a className="cursor_pointer" onClick={() => openModelFunc(rowData)} title="View Details"><i className="ti ti-eye" /></a>
+                                            <a className="cursor_pointer" onClick={() => navigat(PATHS?.EDIT_ASSIGN_TASK, { state: rowData })} title="Edit"><i className="ti ti-edit" /></a>
+                                            <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedAssignTask(rowData) }} title="Delete"><i className="ti ti-trash" /></a>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>Task Not Found.</div>
+                        )}
                     </div>
 
-                    <div className="card card-body">
-                        <div className="table-responsive">
-                            <DataTable
-                                value={updatedAssignTaskList?.length > 0 ? updatedAssignTaskList : []}
-                                paginator
-                                rows={50}
-                                globalFilter={globalFilterValue}
-                                sortField={sortField}
-                                sortOrder={sortOrder}
-                                onSort={handleSort}
-                                rowsPerPageOptions={
-                                    updatedAssignTaskList?.length > 50
-                                        ? [20, 30, 50, updatedAssignTaskList?.length]
-                                        : [20, 30, 40]
-                                }
-                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} entries'
-                                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                                loading={loading}
-                                // globalFilterFields={['name', 'annual_income']}
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block' }}>Task Not Found.</span>}>
+                    {/* Desktop DataTable (Figma 2003:177) */}
+                    <div className="d-none d-md-block">
+                        {(loading || isTaskLoading) && (!updatedAssignTaskList || updatedAssignTaskList.length === 0) ? (
+                            <TableSkeleton variant="table" rows={6} columns={7} withAvatar={false} />
+                        ) : (
+                            <div className="card p-0 overflow-hidden">
+                                <div className="table-responsive">
+                                    <DataTable
+                                        value={updatedAssignTaskList?.length > 0 ? updatedAssignTaskList : []}
+                                        paginator
+                                        first={first}
+                                        rows={perPage}
+                                        onPage={(e) => setFirst(e.first)}
+                                        globalFilter={globalFilterValue}
+                                        globalFilterFields={['project_name', 'title', 'priority']}
+                                        sortField={sortField}
+                                        sortOrder={sortOrder}
+                                        onSort={handleSort}
+                                        currentPageReportTemplate='Showing {first} to {last} of {totalRecords} tasks'
+                                        paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                                        paginatorLeft={
+                                            <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                                <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                                <div style={{ width: '76px' }}>
+                                                    <ThemeSelect
+                                                        value={String(perPage)}
+                                                        onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }}
+                                                        style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+                                                    >
+                                                        <option value="10">10</option>
+                                                        <option value="15">15</option>
+                                                        <option value="50">50</option>
+                                                        <option value="100">100</option>
+                                                    </ThemeSelect>
+                                                </div>
+                                            </div>
+                                        }
+                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Task Not Found.</span>}
+                                    >
+                                        <Column
+                                            field="id"
+                                            header="#"
+                                            style={{ width: '4.5rem', whiteSpace: 'nowrap' }}
+                                            body={(_, options) => (
+                                                <span style={{ fontWeight: 500, color: '#475569' }}>
+                                                    {String(options.rowIndex + 1).padStart(2, '0')}
+                                                </span>
+                                            )}
+                                        />
 
-                                <Column field="id"
-                                    header="Id"
-                                    style={{ minWidth: '4rem' }}
-                                    body={(rowData, options) => options?.rowIndex + 1}
-                                    showFilterMenu={true}
-                                // sortable
-                                />
+                                        <Column
+                                            field="title"
+                                            header="Task Title"
+                                            sortable
+                                            style={{ minWidth: '13rem', textTransform: 'capitalize' }}
+                                            body={(rowData) => (
+                                                <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                                                    {truncateWords(rowData?.title) || '-'}
+                                                </span>
+                                            )}
+                                        />
 
-                                <Column field="project_name" header="Project Name" style={{ minWidth: '12rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className='me-2'>{truncateWords(rowData?.project_name) || '-'} </span>
-                                )} />
+                                        <Column
+                                            field="project_name"
+                                            header="Project"
+                                            style={{ minWidth: '11rem', textTransform: 'capitalize' }}
+                                            body={(rowData) => (
+                                                <span style={{ color: '#334155', fontSize: '13px' }}>
+                                                    {truncateWords(rowData?.project_name) || '-'}
+                                                </span>
+                                            )}
+                                        />
 
-                                <Column field="title" header="Title" style={{ minWidth: '12rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className='me-2'>{truncateWords(rowData?.title) || '-'} </span>
-                                )} />
+                                        <Column
+                                            field="created_at"
+                                            header="Assign Date"
+                                            sortable
+                                            style={{ minWidth: '9.5rem', whiteSpace: 'nowrap' }}
+                                            body={(rowData) => (
+                                                <span style={{ color: '#475569', fontSize: '12.5px' }}>
+                                                    {rowData?.created_at ? momentDateFormat(rowData.created_at, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) : '-'}
+                                                </span>
+                                            )}
+                                        />
 
+                                        <Column
+                                            field="due_date"
+                                            header="Deadline"
+                                            sortable
+                                            style={{ minWidth: '9.5rem', whiteSpace: 'nowrap' }}
+                                            body={(rowData) => (
+                                                <span style={{ color: '#334155', fontSize: '12.5px' }}>
+                                                    {getLastDateValue(rowData?.due_date) ? momentDateFormat(getLastDateValue(rowData.due_date), DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) : '-'}
+                                                </span>
+                                            )}
+                                        />
 
-                                <Column field="created_at" header="Assign Date" sortable style={{ minWidth: '10rem' }} body={(rowData) => (
-                                    <span className='me-2'>{momentDateFormat(rowData?.created_at, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
-                                )} />
+                                        <Column
+                                            field="task_status"
+                                            header="Status"
+                                            sortable
+                                            style={{ minWidth: '9.5rem' }}
+                                            body={(rowData) => <StatusColumn rowData={rowData} />}
+                                        />
 
-                                <Column field="due_date" header="Deadline Date" sortable style={{ minWidth: '10rem' }} body={(rowData) => (
-                                    // <span className='me-2'>{momentDateFormat(rowData?.due_date, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
-                                    <span className='me-2'>{momentDateFormat(rowData.due_date[rowData?.due_date?.length - 1], DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
-                                )} />
+                                        <Column
+                                            field="priority"
+                                            header="Priority"
+                                            sortable
+                                            style={{ minWidth: '7.5rem', whiteSpace: 'nowrap' }}
+                                            body={(rowData) => renderPriorityBadge(rowData?.priority)}
+                                        />
 
-                                <Column
-                                    field="task_status"
-                                    header="Status"
-                                    sortable
-                                    style={{ minWidth: '10rem' }}
-                                    body={(rowData) => <StatusColumn rowData={rowData} />}
-                                />
-
-                                <Column field="priority" sortable data-pc-section="root" header="Priority" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <>
-                                        <span
-                                            className={`p-tag p-component badge p-1 text-light fw-semibold px-3 status_font rounded-4 py-2 ${getAttendanceStatusColor(rowData?.priority) || "bg-secondary"}`}
-                                            data-pc-name="tag"
-                                            data-pc-section="root"
-                                        >
-                                            <span className="p-tag-value fs-2" data-pc-section="value">
-                                                {getStatus(rowData?.priority) || "-"}
-                                            </span>
-                                        </span>
-                                    </>
-                                )} />
-
-                                <Column field="status" header="Action" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <div className="action-btn">
-
-                                        <a className="text-custom-theam edit cursor_pointer cursor_pointer me-1" onClick={() => navigat(PATHS?.EDIT_ASSIGN_TASK, { state: rowData })} >
-                                            <i class="ti ti-edit fs-7"></i>
-                                        </a>
-
-                                        <Link onClick={() => {
-                                            openModelFunc(rowData);
-                                        }}
-                                            state={rowData}
-                                            className={`text-info edit cursor_pointer text-custom-theam`}
-                                        >
-                                            <i className="ti ti-eye fs-7" />
-                                        </Link>
-                                        <a className="text-dark delete ms-2 cursor_pointer text-custom-theam" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedAssignTask(rowData) }}>
-                                            <i className="ti ti-trash fs-7 text-danger" />
-                                        </a>
-                                    </div>
-                                )} />
-
-                            </DataTable>
-
-                            <div className=''>
-                                <Pagination per_page={50 || perPage} pageCount={assignTaskList?.total_count} onPageChange={onPageChange} page={page} />
+                                        <Column
+                                            field="status"
+                                            header="Actions"
+                                            style={{ minWidth: '9.5rem', whiteSpace: 'nowrap' }}
+                                            body={(rowData) => (
+                                                <div className="action-btn">
+                                                    <a className="cursor_pointer" onClick={() => openModelFunc(rowData)} title="View Details">
+                                                        <i className="ti ti-eye" />
+                                                    </a>
+                                                    <a className="cursor_pointer" onClick={() => navigat(PATHS?.EDIT_ASSIGN_TASK, { state: rowData })} title="Edit Task">
+                                                        <i className="ti ti-edit" />
+                                                    </a>
+                                                    <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedAssignTask(rowData) }} title="Delete Task">
+                                                        <i className="ti ti-trash" />
+                                                    </a>
+                                                </div>
+                                            )}
+                                        />
+                                    </DataTable>
+                                </div>
                             </div>
-
-                        </div>
+                        )}
                     </div>
                 </div>
             </div>
 
-            <div className={`modal custom-modal  ${assignTaskViewModal ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-lg modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-4">{'Assign Task Details'} </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeModelFunc() }} />
+            <div className={`modal custom-modal ${assignTaskViewModal ? "fade show d-block" : "d-none"}`}
+                id="assignTaskDetailsModal" tabIndex={-1} role="dialog" aria-labelledby="assignTaskDetailsModalTitle" aria-hidden="true">
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '600px' }}>
+                    <div className="modal-content hrms-modal-flex border-0" style={{ borderRadius: '16px' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" id="assignTaskDetailsModalTitle" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    Assign Task Details
+                                </h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {selectedAssignTask?.project_name ? `${selectedAssignTask.project_name} · ` : ''}{selectedAssignTask?.title || 'Task Overview'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeModelFunc() }} />
                         </div>
 
-                        <div className="modal-body ">
-                            <div className="row m-2">
-                                {[
-                                    { label: "Task Title", value: selectedAssignTask?.title },
-                                    { label: "Task Status", value: <StatusColumn rowData={selectedAssignTask} /> }, //TaskStatus[selectedAssignTask?.status]?.label || "-" },
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
+                            <div className="row g-2 mb-3">
+                                <div className="col-12 col-sm-8">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Task Title</div>
+                                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>{selectedAssignTask?.title || '—'}</div>
+                                    </div>
+                                </div>
+                                <div className="col-12 col-sm-4">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF', height: '100%' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Priority</div>
+                                        {renderPriorityBadge(selectedAssignTask?.priority)}
+                                    </div>
+                                </div>
+                                <div className="col-6 col-sm-4">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Project</div>
+                                        <div className="text-truncate" style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{selectedAssignTask?.project_name || '—'}</div>
+                                    </div>
+                                </div>
+                                <div className="col-6 col-sm-4">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Assign Date</div>
+                                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{momentNormalDateFormat(selectedAssignTask?.created_at, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '—'}</div>
+                                    </div>
+                                </div>
+                                <div className="col-12 col-sm-4">
+                                    <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF', height: '100%' }}>
+                                        <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Status</div>
+                                        <StatusColumn rowData={selectedAssignTask} />
+                                    </div>
+                                </div>
+                            </div>
 
-                                    { label: "Project Name", value: selectedAssignTask?.project_name },
-                                    { label: "Assign Date", value: momentNormalDateFormat(selectedAssignTask?.created_at, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '-' },
-                                    // { label: "Deadline Date", value: momentNormalDateFormat(selectedAssignTask?.due_date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT) || '-' },
-                                    {
-                                        label: "Deadline Date",
-                                        value: (
-                                            <ul className="mb-1 list-group list-group-numbered">
-                                                {selectedAssignTask?.due_date?.length > 0 ? selectedAssignTask?.due_date?.map((date, index) => {
-                                                    const isLast = index == selectedAssignTask?.due_date?.length - 1;
-                                                    return (
-                                                        <li key={index} className={`fs-3 p-2 list-group-item ${isLast ? 'text-custom-theam' : ''}`} >
-                                                            {momentNormalDateFormat(date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT)}
-                                                        </li>
-                                                    );
-                                                })
-                                                    : <li>-</li>}
-                                            </ul>
-                                        )
-                                    },
-                                    { label: "Priority", value: selectedAssignTask?.priority },
-                                    {
-                                        label: "Team Member",
-                                        value: selectedAssignTask || {}
-                                    },
-                                    { label: "Task Description", value: QuillContentRowWise(selectedAssignTask?.description ? selectedAssignTask?.description : "") },
-                                ].map((item, index) => (<>
-                                    {
-                                        item.label == "Task Description" ? (<>
-                                            <div key={index} className="col-12 mb-3 pb-2 border-1 border-bottom">
-                                                {
-                                                    item.value && <>
-                                                        <p className="mb-1 fs-3">{item.label}</p>
-                                                        <h6 className="fw-meduim mb-0 fs-3 text-capitalize ">{item.value || 'N/A'}</h6>
-                                                    </>
-                                                }
-                                            </div>
-                                        </>) : item.label == "Task Title" || item.label == "Priority" ? (<>
-                                            {
-                                                item.label == "Priority" ? (
-                                                    <div key={index} className="col-6 mb-3 pb-2 border-1 border-bottom">
-                                                        <p className="mb-1 fs-3">{item.label}</p>
-                                                        <span className={`p-tag p-component badge p-1 text-light fw-semibold px-3 status_font rounded-4 py-2 ${getAttendanceStatusColor(selectedAssignTask?.priority) || "bg-secondary"}`}
-                                                            data-pc-name="tag"
-                                                            data-pc-section="root" >
-                                                            <span className="p-tag-value fs-2" data-pc-section="value">
-                                                                {getStatus(selectedAssignTask?.priority) || "-"}
-                                                            </span>
-                                                        </span>
-                                                    </div>
-                                                ) : <div key={index} className="col-6 mb-3 pb-2 border-1 border-bottom">
-                                                    <p className="mb-1 fs-3">{item.label}</p>
-                                                    <h6 className="modal-title fs-4 fw-semibold text-capitalize">{item.value || 'N/A'} </h6>
-                                                </div>
-                                            }
-                                        </>) : item.label == "Team Member" ? (<>
-                                            <div key={index} className="col-12 mb-3 pb-2 border-1 border-bottom">
-                                                {
-                                                    item.value && <>
-                                                        <p className="mb-1 fs-3">{item.label}</p>
-                                                        {
-                                                            item?.value?.assigned_users ? (
-                                                                <ul className="mb-1 list-group list-group-numbered">
-                                                                    {/* {item?.value?.assigned_users?.length > 0 && item?.value?.assigned_users?.map((name, index) => (
-                                                                        <li key={index} className='fs-3 p-2 list-group-item'>{name?.name}
-                                                                            <UserStatusColumn taskData={selectedAssignTask} userData={name} />
-                                                                        </li>
-                                                                    ))} */}
-                                                                    {item?.value?.assigned_users?.length > 0 && (<>
-                                                                        {/* // <ul className="list-group border rounded-3 p-2"> */}
-                                                                        {item.value.assigned_users.map((user, index) => (
-                                                                            <li
-                                                                                key={index}
-                                                                                className="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 p-2"
-                                                                            >
-                                                                                <div className="fw-semibold text-truncate" style={{ flex: 1, minWidth: "150px" }}>
-                                                                                    {user?.name}
-                                                                                </div>
-                                                                                <div className="status-column" style={{ flexShrink: 0 }}>
-                                                                                    <UserStatusColumn taskData={selectedAssignTask} userData={user} />
-                                                                                </div>
-                                                                            </li>
-                                                                        ))}
-                                                                    </>)}
-                                                                </ul>) : <span className='text-muted'>N/A</span>
-                                                        }
-                                                    </>
-                                                }
-                                            </div>
-                                        </>) : (<>
-                                            <div key={index} className="col-6 mb-3 pb-2 border-1 border-bottom">
-                                                {
-                                                    item.value &&
-                                                    <>
-                                                        <p className="mb-1 fs-3">{item.label}</p>
-                                                        <div className="fw-semibold mb-0 fs-3 text-capitalize ">{item.value || 'N/A'}</div>
-                                                    </>
-                                                }
-                                            </div>
+                            {Array.isArray(selectedAssignTask?.due_date) && selectedAssignTask.due_date.length > 0 && (
+                                <div className="mb-3" style={{ padding: '12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                    <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Deadline Dates</div>
+                                    <div className="d-flex flex-wrap" style={{ gap: '6px' }}>
+                                        {selectedAssignTask.due_date.map((date, index) => {
+                                            const isLast = index === selectedAssignTask.due_date.length - 1;
+                                            return (
+                                                <span
+                                                    key={index}
+                                                    style={{
+                                                        padding: '4px 10px',
+                                                        borderRadius: '8px',
+                                                        fontSize: '12px',
+                                                        fontWeight: 600,
+                                                        backgroundColor: isLast ? '#EAF4F8' : '#F8FAFC',
+                                                        color: isLast ? '#1F7494' : '#475569',
+                                                        border: `1px solid ${isLast ? 'rgba(31, 116, 148, 0.2)' : '#E2E8F0'}`,
+                                                    }}
+                                                >
+                                                    {momentNormalDateFormat(date, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT)}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
 
-                                        </>)
-                                    }
-                                </>))}
+                            <div className="mb-3" style={{ padding: '12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Team Members</div>
+                                {selectedAssignTask?.assigned_users?.length > 0 ? (
+                                    <div className="d-flex flex-column" style={{ gap: '8px' }}>
+                                        {selectedAssignTask.assigned_users.map((user, index) => (
+                                            <div key={index} className="d-flex flex-wrap align-items-center justify-content-between gap-2" style={{ padding: '8px 10px', borderRadius: '8px', backgroundColor: '#F8FAFC' }}>
+                                                <span style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{user?.name}</span>
+                                                <UserStatusColumn taskData={selectedAssignTask} userData={user} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <span style={{ fontSize: '12.5px', color: '#64748B' }}>—</span>
+                                )}
+                            </div>
+
+                            <div className="hrms-reason-box" style={{ padding: '14px 16px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #EEF2F6' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Task Description</div>
+                                <div>{QuillContentRowWise(selectedAssignTask?.description ? selectedAssignTask.description : "")}</div>
                             </div>
                         </div>
 
+                        <div className="modal-footer justify-content-end">
+                            <button type="button" className="btn btn-light" style={{ height: '38px', minWidth: '88px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }} onClick={() => { closeModelFunc() }}>Close</button>
+                        </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 assignTaskViewModal && (
                     <div className="modal-backdrop fade show"></div>
@@ -768,26 +936,31 @@ export default function AssignTaskList() {
                                         <label htmlFor="gender1" className="form-label fw-semibold">
                                             Select Employee<span className="text-danger ms-1">*</span>
                                         </label>
-                                        <div className="input-group border rounded-1">
-                                            <select
-                                                id="gender1"
-                                                className="form-control ps-2 p-2"
-                                                autoComplete="nope"
-                                                {...register(AstroInputTypesEnum.EMPLOYEE, {
-                                                    required: "Select employee",
-                                                })}
-                                                onChange={(e) => {
-                                                    const selectedId = e.target.value;
-                                                    const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
-                                                    console.log('selectedObjselectedObj', selectedObj);
-                                                    setSelectedEmployee(selectedObj || null);
-                                                    setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj.id)
-                                                }}
-                                            >
-                                                <option value="">Select employee</option>
-                                                {selectOptionCustomer(customerList)}
-                                            </select>
-                                        </div>
+                                        <Controller
+                                            name={AstroInputTypesEnum.EMPLOYEE}
+                                            control={control}
+                                            rules={{ required: "Select employee" }}
+                                            render={({ field }) => (
+                                                <ThemeSelect
+                                                    id="gender1"
+                                                    name={field.name}
+                                                    value={field.value ?? ''}
+                                                    onBlur={field.onBlur}
+                                                    placeholder="Select employee"
+                                                    isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
+                                                    onChange={(e) => {
+                                                        field.onChange(e);
+                                                        const selectedId = e.target.value;
+                                                        const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
+                                                        setSelectedEmployee(selectedObj || null);
+                                                        setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj?.id || '');
+                                                    }}
+                                                >
+                                                    <option value="">Select employee</option>
+                                                    {selectOptionCustomer(customerList)}
+                                                </ThemeSelect>
+                                            )}
+                                        />
                                         <label className="errorc ps-1 pt-1">
                                             {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
                                         </label>

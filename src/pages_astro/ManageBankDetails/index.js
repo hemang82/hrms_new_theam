@@ -1,36 +1,32 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $, { data } from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, approvedRejectLeaves, addBankDetails, deleteBankDetails } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_FAILED, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getCustomerListThunk, getAllLoanListThunk, setLoader, getSalaryListThunk, getlistLeavesThunk, updateLeaveList, getEmpLeaveBalanceListThunk, updateLeaveBalanceList, getListBankDetailsThunk, updateBankDetailsList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getCustomerListThunk, getAllLoanListThunk, setLoader, getSalaryListThunk, getlistLeavesThunk, updateLeaveList, getEmpLeaveBalanceListThunk, updateLeaveBalanceList, getListBankDetailsThunk, updateBankDetailsList } from '../../Store/slices/MasterSlice';
 import Constatnt, { AwsFolder, Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, formatDate, formatDateDyjs, formatIndianPrice, getFileNameFromUrl, getLoanStatusObject, openModel, selectOption, selectOptionCustomer, textInputValidation, truncateWords } from '../../config/commonFunction';
 import Model from '../../component/Model';
 import { DeleteComponent } from '../CommonPages/CommonComponent';
-import Pagination from '../../component/Pagination';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, InputRegex, LEAVE_TYPE_LIST, PAYMENT_STATUS, STATUS_COLORS } from '../../config/commonVariable';
 import { RiUserReceivedLine } from 'react-icons/ri';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ExecutiveFilterBar, { StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import 'dayjs/locale/en'; // or your locale 
 import { IoAddCircleOutline } from 'react-icons/io5';
-import { uploadImageOnAWS } from '../../utils/aws.service';
 import { PATHS } from '../../Router/PATHS';
 import { BsQuestionOctagon } from 'react-icons/bs';
 
@@ -47,7 +43,8 @@ export default function ManageLeaveBalance() {
     const [is_load, setis_load] = useState(false);
     const [selectedUser, setSelectedUser] = useState()
 
-    const { bankDetailsList: { data: bankDetailsList } } = useSelector((state) => state.masterslice);
+    const { bankDetailsList: { data: bankDetailsList }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
+    const isBankLoading = (loadingByKey?.bankDetailsList || 0) > 0;
     const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
 
@@ -107,7 +104,8 @@ export default function ManageLeaveBalance() {
 
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
+    const [first, setFirst] = useState(0);
     const [page, setPage] = useState(1);
     const [showProofImage, setShowProofImage] = useState(null);
     const [proofFileName, setProofFileName] = useState('');
@@ -119,23 +117,24 @@ export default function ManageLeaveBalance() {
     const [employeeStatus, setEmployeeStatus] = useState(EMPLOYEE_STATUS[0]);
 
     useEffect(() => {
-        if (bankDetailsList?.length === 0) {
+        const last = lastFetched?.bankDetailsList || 0;
+        if (!bankDetailsList || bankDetailsList.length === 0 || Date.now() - last > STALE_MS) {
             const request = {
                 emp_leave_company: employeeStatus?.key,
             };
-            dispatch(getListBankDetailsThunk(request))
+            dispatch(getListBankDetailsThunk(request));
         }
-        setSelectedOption({})
-    }, [addBankDetailsModal])
+        setSelectedOption({});
+    }, []);
 
     useEffect(() => {
-        const request = {
-            emp_leave_company: employeeStatus?.key,
-        };
-        // if (customerList?.length === 0) {
-        dispatch(getCustomerListThunk(request));
-        // }
-    }, [])
+        if (!customerList || customerList.length === 0) {
+            const request = {
+                emp_leave_company: employeeStatus?.key,
+            };
+            dispatch(getCustomerListThunk(request));
+        }
+    }, []);
 
     // useEffect(() => {
     //     dispatch(setLoader(true));
@@ -386,8 +385,6 @@ export default function ManageLeaveBalance() {
                 emp_leave_company: data?.key,
             };
             await dispatch(getListBankDetailsThunk(request));
-            await dispatch(getCustomerListThunk(request));
-
         } finally {
         }
     };
@@ -398,341 +395,362 @@ export default function ManageLeaveBalance() {
                 <SubNavbar title={"Bank Details List"} header={'Bank Details List'} />
                 <div className="widget-content searchable-container list">
 
-                    <div className="card card-body p-3 mb-2">
-                        <div className="row">
-                            {/* Search Input */}
-                            <div className="col-12 col-md-6 col-lg-3 mb-3 mb-md-0">
-                                <div className="position-relative">
-                                    <input
-                                        type="text"
-                                        className="form-control product-search ps-5"
-                                        id="input-search"
-                                        placeholder="Search Bank Details ..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
+                    <ExecutiveFilterBar
+                        searchValue={globalFilterValue}
+                        onSearchChange={onGlobalFilterChange}
+                        onSearchClear={() => onGlobalFilterChange({ target: { value: '' } })}
+                        searchPlaceholder="Search bank details..."
+                        actions={
+                            <>
+                                <StatusFilterPill
+                                    options={EMPLOYEE_STATUS}
+                                    selected={employeeStatus}
+                                    onSelect={(option) => {
+                                        onChangeApiCalling(option);
+                                        setEmployeeStatus(option);
+                                    }}
+                                />
+                                <button
+                                    type="button"
+                                    id="btn-add-contact"
+                                    className="btn btn-primary d-inline-flex align-items-center justify-content-center"
+                                    style={{ height: '40px', whiteSpace: 'nowrap', gap: '6px' }}
+                                    onClick={() => { openBankDetailsModelFunc(); }}
+                                >
+                                    <IoAddCircleOutline style={{ fontSize: '1.15rem' }} />
+                                    <span>Add Bank Details</span>
+                                </button>
+                            </>
+                        }
+                        chips={[
+                            {
+                                key: 'status',
+                                label: employeeStatus?.value || 'Active',
+                                tone: employeeStatus?.key === '1' ? 'red' : 'green',
+                                dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
+                            },
+                        ]}
+                        activeFilterCount={employeeStatus?.key === '1' ? 1 : 0}
+                    />
+
+                    {/* Mobile Bank Details Cards (< 768px) */}
+                    <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                        {(loading || isBankLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
+                            <TableSkeleton variant="cards" rows={4} withAvatar={false} />
+                        ) : updatedLeaveLeast?.length > 0 ? (
+                            updatedLeaveLeast.map((rowData, idx) => (
+                                <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '16px' }}>
+                                    <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                        <div style={{ minWidth: 0 }}>
+                                            <div className="text-truncate" style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                {rowData?.name || '-'}
+                                            </div>
+                                            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748B' }}>
+                                                {rowData?.employee_id || '-'} · {rowData?.bank_name || '-'}
+                                            </div>
+                                        </div>
+                                        <div className="action-btn">
+                                            <a className="cursor_pointer" onClick={() => { openEditBankDetailsModelFunc(rowData); }} title="Edit">
+                                                <i className="ti ti-edit" />
+                                            </a>
+                                            <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData); }} title="Delete">
+                                                <i className="ti ti-trash" />
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div className="pt-2 d-flex flex-column" style={{ borderTop: '1px solid #F1F5F9', gap: '4px', fontSize: '12.5px', color: '#334155' }}>
+                                        <div><span style={{ color: '#64748B' }}>A/C:</span> {rowData?.account_no || '-'}</div>
+                                        <div><span style={{ color: '#64748B' }}>IFSC:</span> {rowData?.ifsc_code || '-'} · <span style={{ color: '#64748B' }}>PAN:</span> {rowData?.pan_card || '-'}</div>
+                                    </div>
                                 </div>
+                            ))
+                        ) : (
+                            <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>
+                                Bank Details Not Found.
                             </div>
-
-                            <div className="col-12 col-md-6 col-lg-5 mb-3 mb-md-0">
-                            </div>
-
-                            {/* Status Dropdown */}
-                            <div className="col-12 col-md-6 col-lg-2 mb-3 mb-md-0">
-                                <div className="btn-group w-100">
-                                    <button
-                                        type="button"
-                                        className="btn btn-info dropdown-toggle w-100"
-                                        data-bs-toggle="dropdown"
-                                        aria-haspopup="true"
-                                        aria-expanded="false"
-                                        style={{ height: '40px' }}
-                                    >
-                                        {employeeStatus?.value || 'Select Status'}
-                                    </button>
-                                    <ul className="dropdown-menu w-100 border">
-                                        {EMPLOYEE_STATUS?.map((option) => (
-                                            <li key={option.key}>
-                                                <a
-                                                    className="dropdown-item cursor_pointer text-black-50"
-                                                    onClick={() => {
-                                                        onChangeApiCalling(option)
-                                                        setEmployeeStatus(option)
-                                                    }}
-                                                >
-                                                    {option?.value}
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            {/* Add Employee Button */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <div className="d-flex justify-content-end">
-                                    <Link
-                                        // to="/user_list/add_user"
-                                        id="btn-add-contact"
-                                        className="btn btn-info d-flex align-items-center justify-content-center w-100 w-md-auto"
-                                        style={{ height: '40px' }}
-                                        onClick={() => { openBankDetailsModelFunc() }}
-                                    >
-                                        <span className="me-1">
-                                            <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
-                                        </span>
-                                        <span className="fw-semibold">Add Bank Details</span>
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
-
+                        )}
                     </div>
-                    <div className="card card-body">
+
+                    <div className="d-none d-md-block">
+                        {(loading || isBankLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
+                            <TableSkeleton variant="table" rows={6} columns={8} withAvatar />
+                        ) : (
+                        <div className="card p-0 overflow-hidden">
                         <div className="table-responsive">
                             <DataTable
                                 value={updatedLeaveLeast?.length > 0 ? updatedLeaveLeast : []}
                                 paginator
-                                rows={20}
+                                first={first}
+                                rows={perPage}
+                                onPage={(e) => setFirst(e.first)}
                                 globalFilter={globalFilterValue}
                                 sortField={sortField}
                                 sortOrder={sortOrder}
                                 onSort={handleSort}
-                                rowsPerPageOptions={
-                                    updatedLeaveLeast?.length > 50
-                                        ? [20, 30, 50, updatedLeaveLeast?.length]
-                                        : [20, 30, 40]
+                                currentPageReportTemplate="Showing {first} to {last} of {totalRecords} bank accounts"
+                                paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                                paginatorLeft={
+                                    <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                        <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                        <div style={{ width: '76px' }}>
+                                            <ThemeSelect
+                                                value={String(perPage)}
+                                                onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }}
+                                                style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+                                            >
+                                                <option value="10">10</option>
+                                                <option value="15">15</option>
+                                                <option value="50">50</option>
+                                                <option value="100">100</option>
+                                            </ThemeSelect>
+                                        </div>
+                                    </div>
                                 }
-                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} entries'
-                                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                                loading={loading}
-                                // globalFilterFields={['name', 'annual_income']}
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block' }}>Bank Details Not Found.</span>}>
-
+                                emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Bank Details Not Found.</span>}
+                            >
                                 <Column
-                                    field="id"
-                                    header="Id"
-                                    style={{ minWidth: '4rem' }}
-                                    body={(rowData, options) => options?.rowIndex + 1}
-                                    showFilterMenu={true}
+                                    field="name"
+                                    header="Employee"
                                     sortable
+                                    style={{ minWidth: '15rem', textTransform: 'capitalize' }}
+                                    body={(rowData) => {
+                                        const nameStr = rowData?.name || '-';
+                                        const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                        return (
+                                            <div className="d-flex align-items-center" style={{ gap: '12px' }}>
+                                                <span
+                                                    className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                                                    style={{
+                                                        width: '34px',
+                                                        height: '34px',
+                                                        backgroundColor: '#EAF4F8',
+                                                        color: '#1F7494',
+                                                        fontSize: '12px',
+                                                        fontWeight: 600,
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {initials}
+                                                </span>
+                                                <div style={{ lineHeight: 1.3 }}>
+                                                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                                                        {truncateWords(nameStr)}
+                                                    </div>
+                                                    <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B' }}>
+                                                        {rowData?.employee_id || '-'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    }}
                                 />
 
-                                <Column field="employee_id" header="Employee ID" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.employee_id || '-'} </span>
+                                <Column field="bank_name" header="Bank Name" style={{ minWidth: '11rem' }} body={(rowData) => (
+                                    <span style={{ fontWeight: 500, color: '#0F172A' }}>{rowData?.bank_name || '-'}</span>
                                 )} />
 
-                                <Column field="name" header="Name" sortable style={{ minWidth: '12rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className='me-2'>{truncateWords(rowData.name) || '-'} </span>
+                                <Column field="branch" header="Branch" style={{ minWidth: '9rem' }} body={(rowData) => (
+                                    <span style={{ color: '#334155' }}>{rowData?.branch || '-'}</span>
                                 )} />
 
-
-
-
-                                {/* <Column field="start_date" header="From" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.start_date, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
+                                <Column field="account_holder_name" header="Account Holder" style={{ minWidth: '12rem' }} body={(rowData) => (
+                                    <span style={{ color: '#334155' }}>{rowData?.account_holder_name || '-'}</span>
                                 )} />
 
-                                <Column field="end_date" header="To" style={{ minWidth: '6em' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.end_date, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
-                                )} /> */}
-
-                                <Column field="bank_name" header="Bank Name" style={{ minWidth: '12rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.bank_name || '-'} </span>
+                                <Column field="account_no" header="Account No" style={{ minWidth: '11rem', whiteSpace: 'nowrap' }} body={(rowData) => (
+                                    <span style={{ fontWeight: 500, color: '#0F172A' }}>{rowData?.account_no || '-'}</span>
                                 )} />
 
-                                <Column field="branch" header="Bank Branch" style={{ minWidth: '10rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.branch || '-'}</span>
+                                <Column field="ifsc_code" header="IFSC Code" style={{ minWidth: '9rem', whiteSpace: 'nowrap' }} body={(rowData) => (
+                                    <span style={{ color: '#334155' }}>{rowData?.ifsc_code || '-'}</span>
                                 )} />
 
-                                <Column field="account_holder_name" header="Account Holder Name" style={{ minWidth: '16rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.account_holder_name || '-'}</span>
+                                <Column field="pan_card" header="PAN Card" sortable style={{ minWidth: '9rem', textTransform: 'uppercase' }} body={(rowData) => (
+                                    <span style={{ color: '#334155' }}>{truncateWords(rowData.pan_card) || '-'}</span>
                                 )} />
 
-                                <Column field="account_no" header="Account No" style={{ minWidth: '12rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.account_no || '-'}</span>
-                                )} />
-
-                                <Column field="ifsc_code" header="IFSC Code" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.ifsc_code || '-'}</span>
-                                )} />
-
-                                <Column field="pan_card" header="Pancard Number" sortable style={{ minWidth: '12rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className='me-2'>{truncateWords(rowData.pan_card) || '-'} </span>
-                                )} />
-
-                                <Column field="statuss" header="Action" style={{ minWidth: '10rem' }} body={(rowData) => (
+                                <Column field="statuss" header="Actions" style={{ width: '7.5rem' }} body={(rowData) => (
                                     <div className="action-btn">
-                                        <a className="text-custom-theam edit cursor_pointer cursor_pointer" onClick={() => { openEditBankDetailsModelFunc(rowData) }} >
-                                            <i class="ti ti-edit fs-7"></i>
+                                        <a className="cursor_pointer" onClick={() => { openEditBankDetailsModelFunc(rowData); }} title="Edit">
+                                            <i className="ti ti-edit" />
                                         </a>
-                                        <a className="text-dark delete ms-2 cursor_pointer cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData) }}>
-                                            <i className="ti ti-trash fs-7 text-danger" />
+                                        <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData); }} title="Delete">
+                                            <i className="ti ti-trash" />
                                         </a>
                                     </div>
                                 )} />
                             </DataTable>
-
-                            <div className=''>
-                                <Pagination per_page={50 || perPage} pageCount={bankDetailsList?.total_count} onPageChange={onPageChange} page={page} />
-                            </div>
                         </div>
+                        </div>
+                        )}
                     </div>
                 </div>
             </div>
 
             <div className={`modal custom-modal  ${addBankDetailsModal ? "fade show d-block " : "d-none"}`}
                 id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-md modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
+                <div className="modal-dialog modal-md modal-dialog-centered" role="document" style={{ maxWidth: '520px' }}>
+                    <div className="modal-content hrms-modal-flex border-0" style={{ borderRadius: '16px' }}>
 
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{editBankDetailsModal ? 'Edit Bank Details' : 'Add Bank Details'} </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeBankDetailsModelFunc() }} />
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h5 className="modal-title mb-1" style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF' }}>
+                                    {editBankDetailsModal ? 'Edit Bank Details' : 'Add Bank Details'}
+                                </h5>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {editBankDetailsModal ? 'Update employee banking, IFSC & PAN records' : 'Add employee bank account & PAN details for payroll'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeBankDetailsModelFunc(); }} />
                         </div>
 
-                        <div className="modal-body">
-                            <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body p-2   ">
-                                        <div className="row">
-                                            <div className="mb-1">
-                                                <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                    Select Employee<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <select
-                                                        id="payment_status"
-                                                        className="form-control ps-2"
-                                                        autoComplete="off"
-                                                        style={{ fontWeight: '600' }}
-                                                        {...register(AstroInputTypesEnum.EMPLOYEE, {
-                                                            required: "Select employee",
-                                                            // onChange: (e) => changeStatusFunction(e.target.value),
-                                                        })}
-                                                        disabled={editBankDetails}
-                                                    >
-                                                        <option value="">Select employee</option>
-                                                        {selectOptionCustomer(customerList)}
-                                                    </select>
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
-                                                </label>
-                                            </div>
-                                            {/* </div> */}
+                        <form onSubmit={handleSubmit(onSubmitData)}>
+                            <div className="modal-body" style={{ padding: '20px 22px' }}>
+                                <div className="d-flex flex-column" style={{ gap: '14px' }}>
+                                    <div>
+                                        <label htmlFor="payment_status" className="form-label">
+                                            Select Employee <span style={{ color: '#DC2626' }}>*</span>
+                                        </label>
+                                        <Controller
+                                            name={AstroInputTypesEnum.EMPLOYEE}
+                                            control={control}
+                                            rules={{ required: 'Select employee' }}
+                                            render={({ field }) => (
+                                                <ThemeSelect
+                                                    id="payment_status"
+                                                    name={field.name}
+                                                    value={field.value ?? ''}
+                                                    onChange={field.onChange}
+                                                    onBlur={field.onBlur}
+                                                    disabled={editBankDetails}
+                                                    placeholder="Select employee"
+                                                    isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
+                                                >
+                                                    <option value="">Select employee</option>
+                                                    {selectOptionCustomer(customerList)}
+                                                </ThemeSelect>
+                                            )}
+                                        />
+                                        {errors[AstroInputTypesEnum.EMPLOYEE]?.message && (
+                                            <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.EMPLOYEE]?.message}</div>
+                                        )}
+                                    </div>
 
-                                            <div className="mb-1">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    Bank Name<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="text"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter bank name"
-                                                        autoComplete='nope'
-                                                        // {...register('category_en', { required: "Enter category" })}
-                                                        {...register(AstroInputTypesEnum.BANK_NAME, textInputValidation(AstroInputTypesEnum.BANK_NAME, 'Enter bank name'))}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.BANK_NAME]?.message}
-                                                </label>
-                                            </div>
+                                    <div className="row g-3">
+                                        <div className="col-12 col-sm-6">
+                                            <label className="form-label">
+                                                Bank Name <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                placeholder="Enter bank name"
+                                                autoComplete="nope"
+                                                {...register(AstroInputTypesEnum.BANK_NAME, textInputValidation(AstroInputTypesEnum.BANK_NAME, 'Enter bank name'))}
+                                            />
+                                            {errors[AstroInputTypesEnum.BANK_NAME]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.BANK_NAME]?.message}</div>
+                                            )}
+                                        </div>
 
-                                            <div className="mb-1">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    Branch<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="text"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter Branch"
-                                                        // onKeyPress={allowLettersAndSpaces}
-                                                        autoComplete='nope'
-                                                        // {...register('category_en', { required: "Enter category" })}
-                                                        {...register(AstroInputTypesEnum.BANK_BRANCH, textInputValidation(AstroInputTypesEnum.BANK_BRANCH, 'Enter Branch'))}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.BANK_BRANCH]?.message}
-                                                </label>
-                                            </div>
-
-                                            <div className="mb-1">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    Account Holder Name<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="text"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter Account Holder Name"
-                                                        // onKeyPress={allowLettersAndSpaces}
-                                                        autoComplete='nope'
-                                                        {...register(AstroInputTypesEnum.ACCOUNT_HOLDER_NAME, textInputValidation(AstroInputTypesEnum.ACCOUNT_HOLDER_NAME, 'Enter Account Holder Name'))}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.ACCOUNT_HOLDER_NAME]?.message}
-                                                </label>
-                                            </div>
-
-                                            <div className="mb-1">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    Account Number<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="number"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter Account Number"
-                                                        // onKeyPress={allowLettersAndSpaces}
-                                                        autoComplete='nope'
-                                                        {...register(AstroInputTypesEnum.ACCOUNT_NUMBER, textInputValidation(AstroInputTypesEnum.ACCOUNT_NUMBER, 'Enter Account Number'))}
-                                                    // onChange={(e) => handleInputChange(AstroInputTypesEnum.ACCOUNT_NUMBER, e.target.value)}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.ACCOUNT_NUMBER]?.message}
-                                                </label>
-                                            </div>
-
-                                            <div className="mb-1">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    IFSC Code<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="text"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter IFSC Code"
-                                                        // onKeyPress={allowLettersAndSpaces}
-                                                        autoComplete='nope'
-                                                        {...register(AstroInputTypesEnum.IFSC_CODE, textInputValidation(AstroInputTypesEnum.IFSC_CODE, 'Enter IFSC Code'))}
-
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.IFSC_CODE]?.message}
-                                                </label>
-                                            </div>
-
-                                            <div className="mb-1">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    Pancard Number<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="text"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter pancard number"
-                                                        // onKeyPress={allowLettersAndSpaces}
-                                                        maxLength={11}
-                                                        autoComplete='nope'
-                                                        {...register(AstroInputTypesEnum.PANCARD, textInputValidation(AstroInputTypesEnum.PANCARD, 'Enter Pancard Number'))}
-                                                        onChange={(e) => {
-                                                            e.target.value = e.target.value
-                                                                .toUpperCase().replace(/[^A-Z0-9]/g, "");
-                                                        }}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.PANCARD]?.message}
-                                                </label>
-                                            </div>
-                                            <div className="modal-footer justify-content-center">
-                                                <button type="button" className="btn btn-danger" onClick={() => { closeBankDetailsModelFunc() }}>Cancel</button>
-                                                <button type="submit" className="btn btn-primary">Submit</button>
-                                            </div>
+                                        <div className="col-12 col-sm-6">
+                                            <label className="form-label">
+                                                Branch <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                placeholder="Enter Branch"
+                                                autoComplete="nope"
+                                                {...register(AstroInputTypesEnum.BANK_BRANCH, textInputValidation(AstroInputTypesEnum.BANK_BRANCH, 'Enter Branch'))}
+                                            />
+                                            {errors[AstroInputTypesEnum.BANK_BRANCH]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.BANK_BRANCH]?.message}</div>
+                                            )}
                                         </div>
                                     </div>
+
+                                    <div>
+                                        <label className="form-label">
+                                            Account Holder Name <span style={{ color: '#DC2626' }}>*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="form-control"
+                                            placeholder="Enter Account Holder Name"
+                                            autoComplete="nope"
+                                            {...register(AstroInputTypesEnum.ACCOUNT_HOLDER_NAME, textInputValidation(AstroInputTypesEnum.ACCOUNT_HOLDER_NAME, 'Enter Account Holder Name'))}
+                                        />
+                                        {errors[AstroInputTypesEnum.ACCOUNT_HOLDER_NAME]?.message && (
+                                            <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.ACCOUNT_HOLDER_NAME]?.message}</div>
+                                        )}
+                                    </div>
+
+                                    <div className="row g-3">
+                                        <div className="col-12 col-sm-6">
+                                            <label className="form-label">
+                                                Account Number <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <input
+                                                type="number"
+                                                className="form-control"
+                                                placeholder="Enter Account Number"
+                                                autoComplete="nope"
+                                                {...register(AstroInputTypesEnum.ACCOUNT_NUMBER, textInputValidation(AstroInputTypesEnum.ACCOUNT_NUMBER, 'Enter Account Number'))}
+                                            />
+                                            {errors[AstroInputTypesEnum.ACCOUNT_NUMBER]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.ACCOUNT_NUMBER]?.message}</div>
+                                            )}
+                                        </div>
+
+                                        <div className="col-12 col-sm-6">
+                                            <label className="form-label">
+                                                IFSC Code <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <input
+                                                type="text"
+                                                className="form-control"
+                                                placeholder="Enter IFSC Code"
+                                                autoComplete="nope"
+                                                {...register(AstroInputTypesEnum.IFSC_CODE, textInputValidation(AstroInputTypesEnum.IFSC_CODE, 'Enter IFSC Code'))}
+                                            />
+                                            {errors[AstroInputTypesEnum.IFSC_CODE]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.IFSC_CODE]?.message}</div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="form-label">
+                                            PAN Card Number <span style={{ color: '#DC2626' }}>*</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="form-control"
+                                            placeholder="Enter PAN card number"
+                                            maxLength={11}
+                                            autoComplete="nope"
+                                            {...register(AstroInputTypesEnum.PANCARD, textInputValidation(AstroInputTypesEnum.PANCARD, 'Enter Pancard Number'))}
+                                            onChange={(e) => {
+                                                e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                                            }}
+                                        />
+                                        {errors[AstroInputTypesEnum.PANCARD]?.message && (
+                                            <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.PANCARD]?.message}</div>
+                                        )}
+                                    </div>
                                 </div>
-                            </form>
-                        </div>
+                            </div>
+
+                            <div className="modal-footer justify-content-end gap-2">
+                                <button type="button" className="btn btn-light" style={{ height: '40px', minWidth: '96px', borderRadius: '10px', fontSize: '13px', fontWeight: 600 }} onClick={() => { closeBankDetailsModelFunc(); }}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn btn-primary" style={{ height: '40px', padding: '0 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600 }}>
+                                    {editBankDetailsModal ? 'Update Bank Details' : 'Save Bank Details'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div >

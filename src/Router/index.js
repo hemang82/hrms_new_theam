@@ -13,7 +13,8 @@ export const Loadable = (Component) => (props) => {
 };
 
 const Spinner = Loadable(lazy(() => import("../component/Spinner")));
-const Login = Loadable(lazy(() => import("../pages/auth/Login")));
+import TopProgressBar from '../components/ui/TopProgressBar';
+const Login = Loadable(lazy(() => import("../legacy_pages/auth/Login")));
 const PageNotFound = Loadable(lazy(() => import("./PageNotFound")));
 const MyProfile = Loadable(lazy(() => import("../pages_astro/MyProfile/index.js")));
 const ChangePassword = Loadable(lazy(() => import("../pages_astro/MyProfile/ChangePassword.js")));
@@ -74,11 +75,11 @@ const Router = () => {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const { isLoading } = useSelector((state) => state.masterslice);
+    const { isLoading, bootLoading, bootDone, bgLoadingCount } = useSelector((state) => state.masterslice);
+    const isAnyLoading = isLoading || bootLoading || bgLoadingCount > 0;
+    const showFirstBootSpinner = bootLoading && !bootDone;
     let islogin = localStorage.getItem(Constatnt.LOGIN_KEY);
     const token = localStorage.getItem(Constatnt.ACCESS_TOKEN_KEY);
-
-    console.log('isLoading router', isLoading);
 
     useEffect(() => {
         if (!islogin) {
@@ -91,6 +92,7 @@ const Router = () => {
     if (!islogin) {
         return (
             <>
+                <TopProgressBar active={isAnyLoading} />
                 <Routes>
                     <Route path="/" element={<Login />} />
                     <Route path="/login" element={<Login />} />
@@ -101,7 +103,8 @@ const Router = () => {
     } else {
         return (
             <>
-                {isLoading && <Spinner isActive={isLoading} message={'Please Wait...'} />}
+                <TopProgressBar active={isAnyLoading} />
+                {showFirstBootSpinner && <Spinner isActive message={'Loading workspace...'} />}
 
                 <Routes>
                     <Route element={<DashboardLayout />}>

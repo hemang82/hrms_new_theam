@@ -3,6 +3,7 @@ import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
 import { useDispatch } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
+import BackLink from '../../components/ui/BackLink';
 import SubNavbar from '../../layout/SubNavbar';
 import { setLoader } from '../../Store/slices/MasterSlice';
 import profile_image from '../../assets/Images/default.jpg'
@@ -30,7 +31,7 @@ const ContectDetails = () => {
             {/* Header End */}
             {/* --------------------------------------------------- */}
             <div className="container-fluid mw-100">
-
+                <BackLink to="/contact_us_list" label="Back to Contacts" />
                 <SubNavbar title={'ContactUs Details'} header={'ContactUs List'} subHeaderOnlyView={'ContactUs Details'} />
 
                 <div className="tab-pane fade show active" id="pills-profile" role="tabpanel" aria-labelledby="pills-profile-tab" tabIndex={1}>

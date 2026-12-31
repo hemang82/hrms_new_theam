@@ -1,16 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form';
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Controller, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import BackLink from '../../components/ui/BackLink';
+import { DatePicker } from 'antd';
+import dayjs from 'dayjs';
+import { useDispatch, useSelector } from 'react-redux';
 import { Language, TOAST_ERROR, TOAST_SUCCESS, allowLettersAndSpaces } from '../../config/common';
 import { AddUser, CustomerDetails, departnmentList, EditUser, DeleteEmpSalaryHistory } from '../../utils/api.services';
-import SubNavbar from '../../layout/SubNavbar';
 import { Codes, ModelName } from '../../config/constant';
 import { formatDateDyjs, formatDate, handelInputText, textInputValidation, textValidation, openModel, closeModel } from '../../config/commonFunction';
 import { AstroInputTypesEnum, DateFormat, InputRegex, InputTypesEnum } from '../../config/commonVariable';
-import { useDispatch, useSelector } from 'react-redux';
 import { getCustomerListThunk, setLoader } from '../../Store/slices/MasterSlice';
-import { DatePicker } from 'antd';
-import dayjs from 'dayjs';
 import { PATHS } from '../../Router/PATHS';
 import Model from '../../component/Model';
 import { DeleteComponent } from '../CommonPages/CommonComponent';
@@ -19,25 +20,25 @@ export default function AddCustomer() {
     const navigation = useNavigate();
     const dispatch = useDispatch();
     const location = useLocation();
-    var userData = location?.state;
+    const userData = location?.state;
 
-    const [selectedBirthDate, setSelectedBirthDate] = useState(dayjs()); // Default to today
-    const [selectedJoiningDate, setSelectedJoiningDate] = useState(dayjs()); // Default to today
-    const [selectedIncrementDate, setSelectedIncrementDate] = useState(null); // Increment date
-    const [incrementDateError, setIncrementDateError] = useState(false);
+    const [selectedBirthDate, setSelectedBirthDate] = useState(dayjs());
+    const [selectedJoiningDate, setSelectedJoiningDate] = useState(dayjs());
+    const [selectedIncrementDate, setSelectedIncrementDate] = useState(null);
     const [departnmentlistArray, setDepartnmentlistArray] = useState([]);
-    
-    // States for Salary Increment History table
+
+    // Salary Increment History states
     const [userDetails, setUserDetails] = useState({});
     const { customModel } = useSelector((state) => state.masterslice);
     const [selectedHistoryId, setSelectedHistoryId] = useState(null);
-    const [editSalary, setEditSalary] = useState("");
+    const [editSalary, setEditSalary] = useState('');
     const [editDate, setEditDate] = useState(null);
     const [formErrors, setFormErrors] = useState({});
     const [isAddMode, setIsAddMode] = useState(false);
 
     const {
         register,
+        control,
         handleSubmit,
         setValue,
         clearErrors,
@@ -46,24 +47,24 @@ export default function AddCustomer() {
     } = useForm({
         defaultValues: {
             [AstroInputTypesEnum.IS_INTERN]: '0',
-            is_panel_attendance: false
-        }
+            is_panel_attendance: false,
+        },
     });
 
     useEffect(() => {
         departnmentList().then((response) => {
             if (response?.code == Codes.SUCCESS) {
-                setDepartnmentlistArray(response?.data)
+                setDepartnmentlistArray(response?.data);
             }
-        })
-    }, [userData])
+        });
+    }, [userData]);
 
     useEffect(() => {
         if (userData) {
-            dispatch(setLoader(true))
+            dispatch(setLoader(true));
             CustomerDetails({ employee_id: userData?.id.toString() }).then((response) => {
                 if (response?.code == Codes.SUCCESS) {
-                    let responseDetails = response?.data;
+                    const responseDetails = response?.data;
                     setUserDetails(responseDetails);
                     setValue(AstroInputTypesEnum?.NAME, responseDetails?.name);
                     setValue(AstroInputTypesEnum?.EMAIL, responseDetails?.email);
@@ -75,37 +76,28 @@ export default function AddCustomer() {
                     setValue(AstroInputTypesEnum?.MONTHLY_SALARY, responseDetails?.salary_monthly);
                     setValue(AstroInputTypesEnum?.SENIOR_NAME, responseDetails?.senior_name);
                     setValue(AstroInputTypesEnum?.DESIGNATION, responseDetails?.designation);
-                    setSelectedJoiningDate(responseDetails?.joining_date ? dayjs(responseDetails.joining_date) : null)
-                    setSelectedIncrementDate(responseDetails?.increment_date ? dayjs(responseDetails.increment_date) : null)
-                    setValue(AstroInputTypesEnum?.IS_INTERN, responseDetails?.is_intern !== undefined && responseDetails?.is_intern !== null ? responseDetails.is_intern.toString() : '0');
-                    setValue("is_panel_attendance", responseDetails?.is_panel_attendance == 1 ? true : false);
-                    setValue("tax", responseDetails?.professional_tax ?? "");
-                    setValue("tds", responseDetails?.tds ?? "");
-                    dispatch(setLoader(false))
+                    setSelectedJoiningDate(responseDetails?.joining_date ? dayjs(responseDetails.joining_date) : null);
+                    setSelectedIncrementDate(responseDetails?.increment_date ? dayjs(responseDetails.increment_date) : null);
+                    setValue(
+                        AstroInputTypesEnum?.IS_INTERN,
+                        responseDetails?.is_intern !== undefined && responseDetails?.is_intern !== null
+                            ? responseDetails.is_intern.toString()
+                            : '0'
+                    );
+                    setValue('is_panel_attendance', responseDetails?.is_panel_attendance == 1);
+                    setValue('tax', responseDetails?.professional_tax ?? '');
+                    setValue('tds', responseDetails?.tds ?? '');
+                    dispatch(setLoader(false));
                 }
-            })
+            });
         }
-        // departnmentList().then((response) => {
-        //     if (response?.code == Codes.SUCCESS) {
-        //         setDepartnmentlistArray(response?.data)
-        //         if (userData) {
-        //             const departmentId = response?.data?.find((dept) => dept.id == userData.department)?.id;
-        //             if (departmentId) {
-        //                 // setValue(AstroInputTypesEnum?.DEPARTMENT, departmentId.toString());
-        //                 setValue(AstroInputTypesEnum?.DEPARTMENT , departmentId);
-        //             }
-        //         }
-        //     }
-        // })
-    }, [userData, setValue]);
+    }, [userData, setValue, dispatch]);
 
     useEffect(() => {
-        if (userData) {
-            if (departnmentlistArray?.length > 0) {
-                setValue(AstroInputTypesEnum?.DEPARTMENT, userData?.department.toString());
-            }
+        if (userData && departnmentlistArray?.length > 0) {
+            setValue(AstroInputTypesEnum?.DEPARTMENT, userData?.department?.toString());
         }
-    }, [departnmentlistArray])
+    }, [departnmentlistArray, userData, setValue]);
 
     const handleAddClick = (e) => {
         if (e) {
@@ -114,7 +106,7 @@ export default function AddCustomer() {
         }
         setIsAddMode(true);
         setSelectedHistoryId(null);
-        setEditSalary("");
+        setEditSalary('');
         setEditDate(dayjs());
         setFormErrors({});
         openModel(dispatch, ModelName.EDIT_SALARY_MODEL);
@@ -125,7 +117,7 @@ export default function AddCustomer() {
         e.stopPropagation();
         setIsAddMode(false);
         setSelectedHistoryId(history);
-        setEditSalary(history?.new_salary || "");
+        setEditSalary(history?.new_salary || '');
         setEditDate(history?.increment_date && dayjs(history.increment_date).isValid() ? dayjs(history.increment_date) : null);
         setFormErrors({});
         openModel(dispatch, ModelName.EDIT_SALARY_MODEL);
@@ -136,45 +128,47 @@ export default function AddCustomer() {
             e.preventDefault();
             e.stopPropagation();
         }
-        
-        let errs = {};
-        if (!editSalary || editSalary.toString().trim() === "") {
-            errs.salary = "Please enter Monthly Salary";
+
+        const errs = {};
+        if (!editSalary || editSalary.toString().trim() === '') {
+            errs.salary = 'Please enter Monthly Salary';
         }
         if (!editDate) {
-            errs.date = "Please select Increment Date";
+            errs.date = 'Please select Increment Date';
         }
 
         if (Object.keys(errs).length > 0) {
             setFormErrors(errs);
             return;
         }
-        
+
         setFormErrors({});
         dispatch(setLoader(true));
-        let editRequest = {
+        const editRequest = {
             employee_id: userData?.id?.toString(),
             salary_monthly: editSalary?.toString(),
-            increment_date: editDate ? formatDateDyjs(editDate, 'YYYY-MM-DD') : "",
-            action: "admin"
+            increment_date: editDate ? formatDateDyjs(editDate, 'YYYY-MM-DD') : '',
+            action: 'admin',
         };
-        EditUser(editRequest).then((res) => {
-            if (res?.code == Codes.SUCCESS) {
-                setValue(AstroInputTypesEnum?.MONTHLY_SALARY, editSalary);
-                CustomerDetails({ employee_id: userData?.id.toString() }).then((response) => {
-                    if (response?.code == Codes.SUCCESS) {
-                        setUserDetails(response?.data);
-                    }
+        EditUser(editRequest)
+            .then((res) => {
+                if (res?.code == Codes.SUCCESS) {
+                    setValue(AstroInputTypesEnum?.MONTHLY_SALARY, editSalary);
+                    CustomerDetails({ employee_id: userData?.id.toString() }).then((response) => {
+                        if (response?.code == Codes.SUCCESS) {
+                            setUserDetails(response?.data);
+                        }
+                        dispatch(setLoader(false));
+                    });
+                } else {
                     dispatch(setLoader(false));
-                });
-            } else {
+                }
+                closeModel(dispatch);
+            })
+            .catch(() => {
                 dispatch(setLoader(false));
-            }
-            closeModel(dispatch);
-        }).catch(() => {
-            dispatch(setLoader(false));
-            closeModel(dispatch);
-        });
+                closeModel(dispatch);
+            });
     };
 
     const handleDeleteClick = (e, history) => {
@@ -190,28 +184,30 @@ export default function AddCustomer() {
             return;
         }
         dispatch(setLoader(true));
-        DeleteEmpSalaryHistory({ salary_history_id: selectedHistoryId?.id }).then((res) => {
-            if (res?.code == Codes.SUCCESS) {
-                CustomerDetails({ employee_id: userData?.id.toString() }).then((response) => {
-                    if (response?.code == Codes.SUCCESS) {
-                        setUserDetails(response?.data);
-                    }
+        DeleteEmpSalaryHistory({ salary_history_id: selectedHistoryId?.id })
+            .then((res) => {
+                if (res?.code == Codes.SUCCESS) {
+                    CustomerDetails({ employee_id: userData?.id.toString() }).then((response) => {
+                        if (response?.code == Codes.SUCCESS) {
+                            setUserDetails(response?.data);
+                        }
+                        dispatch(setLoader(false));
+                    });
+                } else {
                     dispatch(setLoader(false));
-                });
-            } else {
+                }
+                closeModel(dispatch);
+            })
+            .catch(() => {
                 dispatch(setLoader(false));
-            }
-            closeModel(dispatch);
-        }).catch(() => {
-            dispatch(setLoader(false));
-            closeModel(dispatch);
-        });
+                closeModel(dispatch);
+            });
     };
 
     const onSubmitData = async (data) => {
         try {
-            dispatch(setLoader(true))
-            let request = {
+            dispatch(setLoader(true));
+            const request = {
                 name: data[AstroInputTypesEnum.NAME],
                 email: data[AstroInputTypesEnum.EMAIL],
                 phone_number: data[AstroInputTypesEnum.MOBILE],
@@ -226,41 +222,41 @@ export default function AddCustomer() {
                 joining_date: formatDateDyjs(selectedJoiningDate, DateFormat?.DATE_DASH_TIME_FORMAT),
                 is_intern: data[AstroInputTypesEnum.IS_INTERN],
                 profile_photo: 'test.jpg',
-                is_panel_attendance: data.is_panel_attendance ? "1" : "0",
-                tax: data.tax !== "" && data.tax !== undefined && data.tax !== null ? Number(data.tax) : 0,
-                tds: data.tds !== "" && data.tds !== undefined && data.tds !== null ? Number(data.tds) : 0,
-            }
+                is_panel_attendance: data.is_panel_attendance ? '1' : '0',
+                tax: data.tax !== '' && data.tax !== undefined && data.tax !== null ? Number(data.tax) : 0,
+                tds: data.tds !== '' && data.tds !== undefined && data.tds !== null ? Number(data.tds) : 0,
+            };
             if (userData) {
                 request.employee_id = userData?.id?.toString();
-                request.action = "admin";
+                request.action = 'admin';
                 EditUser(request).then((response) => {
                     if (response?.code == Codes.SUCCESS) {
-                        TOAST_SUCCESS(response?.message)
-                        navigation(PATHS?.EMPLOYEE_LIST)
-                        dispatch(setLoader(false))
+                        TOAST_SUCCESS(response?.message);
+                        navigation(PATHS?.EMPLOYEE_LIST);
+                        dispatch(setLoader(false));
                         dispatch(getCustomerListThunk(request));
                     } else {
-                        TOAST_ERROR(response.message)
-                        dispatch(setLoader(false))
+                        TOAST_ERROR(response.message);
+                        dispatch(setLoader(false));
                     }
-                })
+                });
             } else {
                 AddUser(request).then((response) => {
                     if (response?.code == Codes.SUCCESS) {
-                        TOAST_SUCCESS(response?.message)
-                        navigation(PATHS?.EMPLOYEE_LIST)
-                        dispatch(setLoader(false))
-                        dispatch(getCustomerListThunk({ emp_leave_company: '1' }));
+                        TOAST_SUCCESS(response?.message);
+                        navigation(PATHS?.EMPLOYEE_LIST);
+                        dispatch(setLoader(false));
+                        dispatch(getCustomerListThunk({ emp_leave_company: '0' }));
                     } else {
-                        TOAST_ERROR(response.message)
-                        dispatch(setLoader(false))
+                        TOAST_ERROR(response.message);
+                        dispatch(setLoader(false));
                     }
-                })
+                });
             }
         } catch (error) {
-            TOAST_ERROR('Somthing went wrong')
+            TOAST_ERROR('Somthing went wrong');
         }
-    }
+    };
 
     const handleInputChange = async (key, value) => {
         let filteredValue = value;
@@ -271,503 +267,583 @@ export default function AddCustomer() {
         } else if (key === AstroInputTypesEnum.MOBILE || key === AstroInputTypesEnum.MONTHLY_SALARY) {
             filteredValue = value.replace(InputRegex.ONCHANGE_MOBILE_REGEX, '');
         }
-        setValue(key, filteredValue)
+        setValue(key, filteredValue);
         clearErrors(key);
         await trigger(key);
     };
 
     return (
         <>
-            {/* {<Spinner isActive={is_loding} message={'Please Wait'} />}  */}
-            <div className="container-fluid mw-100">
-                <SubNavbar title={userData ? 'Edit Employee' : 'Add Employee'} header={'Employee List'} subHeaderOnlyView={userData ? 'Edit Employee' : 'Add Employee'} />
-                <div className="row m-2">
-                    <div className="col-12 justify-content-center">
-                        <div className='row justify-content-center '>
-                            <form onSubmit={handleSubmit(onSubmitData)} className="w-100">
-                                <div className="card shadow-sm" >
-                                    <div className="card-body p-4">
+            <div className="container-fluid mw-100" style={{ fontFamily: 'var(--font-sans), "Manrope", sans-serif' }}>
+                <BackLink to="/user_list" label="Back to Employees" />
+                <form onSubmit={handleSubmit(onSubmitData)} noValidate>
+                    {/* Card 1: 1. Personal Information (Exact Figma 07) */}
+                    <div className="hrms-card mb-3" style={{ padding: '24px' }}>
+                        <div className="mb-3 pb-2" style={{ borderBottom: '1px solid #EEF2F6' }}>
+                            <h3 className="mb-0" style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
+                                1. Personal Information
+                            </h3>
+                            <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                                Employee name, contact details, date of birth, and gender
+                            </div>
+                        </div>
+                        <div className="row g-3">
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Full Name <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. Vivek Prajapati"
+                                    onKeyPress={allowLettersAndSpaces}
+                                    autoComplete="nope"
+                                    {...register(AstroInputTypesEnum.NAME, textInputValidation(AstroInputTypesEnum.NAME, Language('Enter full name')))}
+                                />
+                                {errors[AstroInputTypesEnum.NAME]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.NAME]?.message}</div>
+                                )}
+                            </div>
 
-                                        <div className="pb-3 border-bottom d-flex align-items-center justify-content-between mb-4">
-                                            <h5 className="text-secondary mb-0 fw-semibold fs-6">{userData ? 'Edit Employee' : 'Add Employee'}</h5>
-                                        </div>
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Email Address <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. vivek@tracewave.com"
+                                    autoComplete="nope"
+                                    {...register(AstroInputTypesEnum.EMAIL, textValidation(AstroInputTypesEnum.EMAIL, Language('Enter email address')))}
+                                    onChange={(e) => handleInputChange(AstroInputTypesEnum.EMAIL, e.target.value)}
+                                />
+                                {errors[AstroInputTypesEnum.EMAIL]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.EMAIL]?.message}</div>
+                                )}
+                            </div>
 
-                                        <div className='row col-12 '>
-                                            <div className='col-md-6 '>
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Name <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter Full Name"
-                                                            onKeyPress={allowLettersAndSpaces}
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.NAME, textInputValidation(AstroInputTypesEnum.NAME, Language('Enter full name')))}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.NAME]?.message}
-                                                    </label>
-                                                </div>
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Mobile Number <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. +91 98765 43210"
+                                    autoComplete="nope"
+                                    maxLength={10}
+                                    {...register(AstroInputTypesEnum.MOBILE, textInputValidation(AstroInputTypesEnum.MOBILE, Language('Enter mobile number')))}
+                                    onChange={(e) => handleInputChange(AstroInputTypesEnum.MOBILE, e.target.value)}
+                                />
+                                {errors[AstroInputTypesEnum.MOBILE]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.MOBILE]?.message}</div>
+                                )}
+                            </div>
 
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Mobile Number <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            name={AstroInputTypesEnum.MOBILE}
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter Mobile Number"
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.MOBILE, textInputValidation(AstroInputTypesEnum.MOBILE, Language('Enter mobile number')))}
-                                                            onChange={(e) => handleInputChange(AstroInputTypesEnum.MOBILE, e.target.value)}
-                                                            maxLength={10}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.MOBILE]?.message}
-                                                    </label>
-                                                </div>
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Date of Birth <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <DatePicker
+                                    className="form-control custom-datepicker w-100"
+                                    format={DateFormat?.DATE_FORMAT}
+                                    value={selectedBirthDate}
+                                    onChange={(date) => setSelectedBirthDate(date)}
+                                    allowClear={false}
+                                    picker="date"
+                                    placeholder="Select date"
+                                />
+                            </div>
 
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Gender <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            className="form-control ps-2"
-                                                            autoComplete="nope"
-                                                            {...register(AstroInputTypesEnum.GENDER, {
-                                                                required: "Please Enter Gender",
-                                                            })}
-                                                        >
-                                                            <option value="">Select Gender</option>
-                                                            <option value="M">Male</option>
-                                                            <option value="F">Female</option>
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.GENDER]?.message}
-                                                    </label>
-                                                </div>
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Gender <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <Controller
+                                    name={AstroInputTypesEnum.GENDER}
+                                    control={control}
+                                    rules={{ required: 'Please Enter Gender' }}
+                                    render={({ field }) => (
+                                        <ThemeSelect
+                                            name={field.name}
+                                            value={field.value ?? ''}
+                                            onChange={field.onChange}
+                                            onBlur={field.onBlur}
+                                            placeholder="Select Gender"
+                                            isInvalid={Boolean(errors[AstroInputTypesEnum.GENDER])}
+                                        >
+                                            <option value="">Select Gender</option>
+                                            <option value="M">Male</option>
+                                            <option value="F">Female</option>
+                                        </ThemeSelect>
+                                    )}
+                                />
+                                {errors[AstroInputTypesEnum.GENDER]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.GENDER]?.message}</div>
+                                )}
+                            </div>
 
-
-
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Designation <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter Designation"
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.DESIGNATION, textInputValidation(AstroInputTypesEnum.DESIGNATION, Language('Enter Designation')))}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.DESIGNATION]?.message}
-                                                    </label>
-                                                </div>
-
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Monthly Salary <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            name={AstroInputTypesEnum.MONTHLY_SALARY}
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter Monthly Salary"
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.MONTHLY_SALARY, textInputValidation(AstroInputTypesEnum.MONTHLY_SALARY, Language('Enter Monthly Salary')))}
-                                                            onChange={(e) => handleInputChange(AstroInputTypesEnum.MONTHLY_SALARY, e.target.value)}
-                                                            maxLength={10}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.MONTHLY_SALARY]?.message}
-                                                    </label>
-                                                </div>
-
-                                                <div className="row">
-                                                    <div className="col-md-6 mb-4">
-                                                        <label htmlFor="tax" className="form-label fw-semibold">
-                                                            Tax
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <input
-                                                                id="tax"
-                                                                type="number"
-                                                                min="0"
-                                                                className="form-control ps-2"
-                                                                placeholder="Enter Tax (Optional)"
-                                                                autoComplete="nope"
-                                                                {...register("tax", {
-                                                                    min: { value: 0, message: "Tax cannot be negative" }
-                                                                })}
-                                                            />
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors.tax?.message}
-                                                        </label>
-                                                    </div>
-
-                                                    <div className="col-md-6 mb-4">
-                                                        <label htmlFor="tds" className="form-label fw-semibold">
-                                                            TDS
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <input
-                                                                id="tds"
-                                                                type="number"
-                                                                min="0"
-                                                                className="form-control ps-2"
-                                                                placeholder="Enter TDS (Optional)"
-                                                                autoComplete="nope"
-                                                                {...register("tds", {
-                                                                    min: { value: 0, message: "TDS cannot be negative" }
-                                                                })}
-                                                            />
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors.tds?.message}
-                                                        </label>
-                                                    </div>
-                                                </div>
-                                                <div className="mb-4">
-                                                    <label htmlFor="product_name" className="form-label fw-semibold">
-                                                        Address <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <textarea
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter Address"
-                                                            autoComplete="off"
-                                                            rows="3"
-                                                            {...register(
-                                                                AstroInputTypesEnum.CURRENT_ADDRESH,
-                                                                textInputValidation(
-                                                                    AstroInputTypesEnum.CURRENT_ADDRESH,
-                                                                    Language('Enter address')
-                                                                )
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.CURRENT_ADDRESH]?.message}
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div className='col-md-6'>
-                                                <div className="mb-4 ">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Password<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input type={"text"} className="form-control ps-2" id="inputPassword" placeholder="Enter password" onChange={handelInputText} {...register(AstroInputTypesEnum.PASSWORD, textValidation(InputTypesEnum.PASSWORD))} />
-
-                                                    </div>
-                                                    <label className="errorc pt-1">{errors[AstroInputTypesEnum.PASSWORD]?.message}
-                                                    </label>
-                                                </div>
-
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Email Address<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            name={AstroInputTypesEnum.EMAIL}
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter Email Address"
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.EMAIL, textValidation(AstroInputTypesEnum.EMAIL, Language('Enter email address')))}
-                                                            onChange={(e) => handleInputChange(AstroInputTypesEnum.EMAIL, e.target.value)}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.EMAIL]?.message}
-                                                    </label>
-                                                </div>
-
-                                                <div className="row mb-4 g-3">
-                                                    <div className="col-12 col-md-6">
-                                                        <label htmlFor="gender1" className="form-label fw-semibold">
-                                                            Department<span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <select
-                                                                id="gender1"
-                                                                className="form-control ps-2 p-2"
-                                                                autoComplete="nope"
-                                                                {...register(AstroInputTypesEnum.DEPARTMENT, {
-                                                                    required: "Select department",
-                                                                })}
-                                                            >
-                                                                <option value="">Select department</option>
-                                                                {departnmentlistArray?.map((dept, index) => (
-                                                                    <option key={index} value={dept?.id}>
-                                                                        {dept?.dept_name}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors[AstroInputTypesEnum.DEPARTMENT]?.message}
-                                                        </label>
-                                                    </div>
-
-                                                    <div className="col-12 col-md-6">
-                                                        <label htmlFor="employeeType" className="form-label fw-semibold">
-                                                            Employee Type <span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <select
-                                                                className="form-control ps-2"
-                                                                autoComplete="nope"
-                                                                {...register(AstroInputTypesEnum.IS_INTERN, {
-                                                                    required: "Please Select Employee Type",
-                                                                })}
-                                                            >
-                                                                <option value="">Select Employee Type</option>
-                                                                <option value="0">Permanent</option>
-                                                                <option value="1">Intern</option>
-                                                            </select>
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors[AstroInputTypesEnum.IS_INTERN]?.message}
-                                                        </label>
-                                                    </div>
-                                                </div>
-
-
-                                                <div className="row mb-4 g-3">
-                                                    <div className="col-12 col-md-6">
-                                                        <label htmlFor="dob1" className="form-label fw-semibold">
-                                                            Date of Birth <span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <DatePicker
-                                                            id="dob1"
-                                                            className="form-control custom-datepicker w-100"
-                                                            format={DateFormat?.DATE_FORMAT}
-                                                            value={selectedBirthDate}
-                                                            onChange={(date) => setSelectedBirthDate(date)}
-                                                            allowClear={false}
-                                                            picker="date"
-                                                        />
-                                                    </div>
-
-                                                    <div className="col-12 col-md-6">
-                                                        <label htmlFor="dob2" className="form-label fw-semibold">
-                                                            Joining Date <span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <DatePicker
-                                                            id="dob2"
-                                                            className="form-control custom-datepicker w-100"
-                                                            format={DateFormat?.DATE_FORMAT}
-                                                            value={selectedJoiningDate}
-                                                            onChange={(date) => setSelectedJoiningDate(date)}
-                                                            allowClear={false}
-                                                            picker="date"
-                                                        />
-                                                    </div>
-                                                </div>
-
-                                                <div className="mb-4">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Senior Name <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter senior name"
-                                                            // onKeyPress={allowLettersAndSpaces}
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.SENIOR_NAME, textInputValidation(AstroInputTypesEnum.SENIOR_NAME, Language('Enter senior name')))}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.SENIOR_NAME]?.message}
-                                                    </label>
-                                                </div>
-                                                <div className="mb-4">
-                                                    <label className="form-label fw-semibold">Attendance Access</label>
-                                                    <div className="border rounded-2 px-3 py-2 d-flex align-items-center justify-content-between shadow-sm" style={{ backgroundColor: '#f5f9fb', borderColor: '#1F7494' }}>
-                                                        <style>
-                                                            {`
-                                                                #panelAttendanceSwitch:checked {
-                                                                    background-color: #1F7494 !important;
-                                                                    border-color: #1F7494 !important;
-                                                                }
-                                                                #panelAttendanceSwitch:focus {
-                                                                    box-shadow: none !important;
-                                                                    outline: none !important;
-                                                                    border-color: #1F7494 !important;
-                                                                }
-                                                            `}
-                                                        </style>
-                                                        <div>
-                                                            <h6 className="mb-0 fw-bold" style={{ color: '#1F7494', fontSize: '15px' }}>Panel Attendance</h6>
-                                                            <small className="text-muted" style={{ fontSize: '12px' }}>Turn on to allow user to mark attendance via panel</small>
-                                                        </div>
-                                                        <div className="form-check form-switch mb-0">
-                                                            <input 
-                                                                className="form-check-input shadow-sm" 
-                                                                type="checkbox" 
-                                                                role="switch" 
-                                                                id="panelAttendanceSwitch"
-                                                                style={{ cursor: 'pointer', transform: 'scale(1.5)', marginTop: '0', marginRight: '5px' }}
-                                                                {...register("is_panel_attendance")}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-
-                                            <div className="d-flex justify-content-center pt-3 mt-2">
-                                                <button type='submit' className="btn btn-primary px-4 py-2">Submit</button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
-
-                            {/* Salary Increment History Card (Only in Edit mode) */}
-                            {userData && (
-                                <div className="card shadow-sm mt-4 w-100">
-                                    <div className="card-body p-4">
-                                        <div className="pb-3 border-bottom d-flex align-items-center justify-content-between mb-4">
-                                            <h5 className="text-secondary mb-0 fw-semibold fs-6">Salary Increment History</h5>
-                                            <button 
-                                                type="button" 
-                                                className="btn btn-primary d-flex align-items-center gap-1 px-3 shadow-sm"
-                                                style={{ height: '38px', fontSize: '14px' }}
-                                                onClick={handleAddClick}
-                                            >
-                                                <i className="ti ti-plus fs-5"></i> Add Increment
-                                            </button>
-                                        </div>
-
-                                        <div className="table-responsive">
-                                            <table className="table table-bordered table-striped mb-0">
-                                                <thead style={{ backgroundColor: '#ebf1f6', color: '#1f7494' }}>
-                                                    <tr>
-                                                        <th className="p-3">Sr No.</th>
-                                                        <th className="p-3">Increment Date</th>
-                                                        <th className="p-3">Old Salary</th>
-                                                        <th className="p-3">Increment Amount</th>
-                                                        <th className="p-3">New Salary</th>
-                                                        <th className="p-3 text-center">Action</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {userDetails?.salary_history?.length > 0 ? (
-                                                        userDetails?.salary_history.map((history, index) => (
-                                                            <tr key={index}>
-                                                                <td className="p-3">{index + 1}</td>
-                                                                <td className="p-3">{formatDate(history?.increment_date, DateFormat?.DATE_FORMAT) || 'N/A'}</td>
-                                                                <td className="p-3">₹ {history?.old_salary || '0'}</td>
-                                                                <td className="p-3">
-                                                                    <span className={history?.increment_amount > 0 ? "text-success fw-semibold" : history?.increment_amount < 0 ? "text-danger fw-semibold" : "fw-semibold"}>
-                                                                        {history?.increment_amount > 0 ? "+" : ""}₹ {history?.increment_amount || '0'}
-                                                                    </span>
-                                                                </td>
-                                                                <td className="p-3 fw-bold">₹ {history?.new_salary || '0'}</td>
-                                                                <td className="p-3 text-center">
-                                                                    <a className="text-custom-theam edit cursor_pointer me-2" onClick={(e) => handleEditClick(e, history)} title="Edit">
-                                                                        <i className="ti ti-edit fs-5"></i>
-                                                                    </a>
-                                                                    <a className="text-dark delete cursor_pointer" onClick={(e) => handleDeleteClick(e, history)} title="Delete">
-                                                                        <i className="ti ti-trash fs-5 text-danger" />
-                                                                    </a>
-                                                                </td>
-                                                            </tr>
-                                                        ))
-                                                    ) : (
-                                                        <tr>
-                                                            <td colSpan="6" className="p-4 text-center text-muted">
-                                                                No Salary Increment History Found
-                                                            </td>
-                                                        </tr>
-                                                    )}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Password <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    id="inputPassword"
+                                    placeholder="Minimum 8 characters"
+                                    onChange={handelInputText}
+                                    {...register(AstroInputTypesEnum.PASSWORD, textValidation(InputTypesEnum.PASSWORD))}
+                                />
+                                {errors[AstroInputTypesEnum.PASSWORD]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.PASSWORD]?.message}</div>
+                                )}
+                            </div>
                         </div>
                     </div>
-                </div>
-            </div >
 
-            {/* Delete Modal */}
-            {
-                customModel?.isOpen && customModel?.modalType === ModelName.DELETE_MODEL && (
-                    <Model>
-                        <DeleteComponent onConfirm={handleConfirmDelete} />
-                    </Model>
-                )
-            }
-
-            {/* Add / Edit Salary Modal */}
-            {
-                customModel?.isOpen && customModel?.modalType === ModelName.EDIT_SALARY_MODEL && (
-                    <Model title={isAddMode ? "Add Salary Increment" : "Edit Salary History"}>
-                        <div className="p-2">
-                            <div className="text-start">
-                                <div className="mb-3">
-                                    <label className="form-label fw-semibold">Monthly Salary <span className="text-danger">*</span></label>
-                                    <input
-                                        type="number"
-                                        className="form-control"
-                                        placeholder="Enter Monthly Salary"
-                                        value={editSalary}
-                                        onChange={(e) => {
-                                            setEditSalary(e.target.value);
-                                            setFormErrors({ ...formErrors, salary: null });
-                                        }}
-                                    />
-                                    {formErrors.salary && <div className="text-danger mt-1" style={{ fontSize: '13px' }}>{formErrors.salary}</div>}
-                                </div>
-                                <div className="mb-4">
-                                    <label className="form-label fw-semibold">Increment Date <span className="text-danger">*</span></label>
-                                    <DatePicker
-                                        className="form-control w-100"
-                                        format={DateFormat?.DATE_FORMAT || 'DD-MM-YYYY'}
-                                        value={editDate}
-                                        onChange={(date) => {
-                                            setEditDate(date);
-                                            setFormErrors({ ...formErrors, date: null });
-                                        }}
-                                        allowClear={false}
-                                    />
-                                    {formErrors.date && <div className="text-danger mt-1" style={{ fontSize: '13px' }}>{formErrors.date}</div>}
-                                </div>
-                            </div>
-                            <div className="modal-footer justify-content-center border-0 mt-3 pt-2">
-                                <button type="button" className="btn bg-white fw-bold px-4" style={{ border: '1.5px solid #1f7494', color: '#000', borderRadius: '5px' }} onClick={() => closeModel(dispatch)}>Cancel</button>
-                                <button type="button" className="btn btn-primary fw-bold px-4" style={{ borderRadius: '5px' }} onClick={handleEditSubmit}>
-                                    {isAddMode ? 'Add' : 'Save Changes'}
-                                </button>
+                    {/* Card 2: 2. Role & Employment Details (Exact Figma 07) */}
+                    <div className="hrms-card mb-3" style={{ padding: '24px' }}>
+                        <div className="mb-3 pb-2" style={{ borderBottom: '1px solid #EEF2F6' }}>
+                            <h3 className="mb-0" style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
+                                2. Role &amp; Employment Details
+                            </h3>
+                            <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                                Department, designation, joining date, and reporting senior
                             </div>
                         </div>
-                    </Model>
-                )
-            }
+                        <div className="row g-3">
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Department <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <Controller
+                                    name={AstroInputTypesEnum.DEPARTMENT}
+                                    control={control}
+                                    rules={{ required: 'Select department' }}
+                                    render={({ field }) => (
+                                        <ThemeSelect
+                                            name={field.name}
+                                            value={field.value ?? ''}
+                                            onChange={field.onChange}
+                                            onBlur={field.onBlur}
+                                            placeholder="Select department"
+                                            isInvalid={Boolean(errors[AstroInputTypesEnum.DEPARTMENT])}
+                                        >
+                                            <option value="">Select department</option>
+                                            {departnmentlistArray?.map((dept, index) => (
+                                                <option key={index} value={dept?.id}>
+                                                    {dept?.dept_name}
+                                                </option>
+                                            ))}
+                                        </ThemeSelect>
+                                    )}
+                                />
+                                {errors[AstroInputTypesEnum.DEPARTMENT]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.DEPARTMENT]?.message}</div>
+                                )}
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Designation <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. Senior Frontend Developer"
+                                    autoComplete="nope"
+                                    {...register(AstroInputTypesEnum.DESIGNATION, textInputValidation(AstroInputTypesEnum.DESIGNATION, Language('Enter Designation')))}
+                                />
+                                {errors[AstroInputTypesEnum.DESIGNATION]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.DESIGNATION]?.message}</div>
+                                )}
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Reporting Manager <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. Hemang Patel"
+                                    autoComplete="nope"
+                                    {...register(AstroInputTypesEnum.SENIOR_NAME, textInputValidation(AstroInputTypesEnum.SENIOR_NAME, Language('Enter senior name')))}
+                                />
+                                {errors[AstroInputTypesEnum.SENIOR_NAME]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.SENIOR_NAME]?.message}</div>
+                                )}
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Joining Date <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <DatePicker
+                                    className="form-control custom-datepicker w-100"
+                                    format={DateFormat?.DATE_FORMAT}
+                                    value={selectedJoiningDate}
+                                    onChange={(date) => setSelectedJoiningDate(date)}
+                                    allowClear={false}
+                                    picker="date"
+                                    placeholder="Select date"
+                                />
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Employee Type <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <Controller
+                                    name={AstroInputTypesEnum.IS_INTERN}
+                                    control={control}
+                                    rules={{ required: 'Please Select Employee Type' }}
+                                    render={({ field }) => (
+                                        <ThemeSelect
+                                            name={field.name}
+                                            value={field.value ?? ''}
+                                            onChange={field.onChange}
+                                            onBlur={field.onBlur}
+                                            placeholder="Select Employee Type"
+                                            isInvalid={Boolean(errors[AstroInputTypesEnum.IS_INTERN])}
+                                        >
+                                            <option value="">Select Employee Type</option>
+                                            <option value="0">Permanent</option>
+                                            <option value="1">Intern</option>
+                                        </ThemeSelect>
+                                    )}
+                                />
+                                {errors[AstroInputTypesEnum.IS_INTERN]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.IS_INTERN]?.message}</div>
+                                )}
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Current Address <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="Enter full residential address"
+                                    autoComplete="off"
+                                    {...register(
+                                        AstroInputTypesEnum.CURRENT_ADDRESH,
+                                        textInputValidation(AstroInputTypesEnum.CURRENT_ADDRESH, Language('Enter address'))
+                                    )}
+                                />
+                                {errors[AstroInputTypesEnum.CURRENT_ADDRESH]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.CURRENT_ADDRESH]?.message}</div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Card 3: 3. Compensation, Tax & TDS (Exact Figma 07 Teal-Highlighted Card) */}
+                    <div
+                        className="hrms-card mb-3"
+                        style={{
+                            padding: '24px',
+                            border: '1.5px solid #1F7494',
+                        }}
+                    >
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2" style={{ borderBottom: '1px solid #EEF2F6' }}>
+                            <div>
+                                <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A', margin: 0 }}>
+                                    3. Compensation, Tax &amp; TDS
+                                </h3>
+                                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                                    Base monthly salary along with default Tax &amp; TDS deductions
+                                </div>
+                            </div>
+                            <span
+                                style={{
+                                    padding: '5px 12px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#EAF4F8',
+                                    color: '#1F7494',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                }}
+                            >
+                                Default Monthly Deductions
+                            </span>
+                        </div>
+                        <div className="row g-3">
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Monthly Salary (₹) <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="e.g. 45000"
+                                    autoComplete="nope"
+                                    maxLength={10}
+                                    {...register(AstroInputTypesEnum.MONTHLY_SALARY, textInputValidation(AstroInputTypesEnum.MONTHLY_SALARY, Language('Enter Monthly Salary')))}
+                                    onChange={(e) => handleInputChange(AstroInputTypesEnum.MONTHLY_SALARY, e.target.value)}
+                                />
+                                <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B', marginTop: '6px' }}>
+                                    Base gross monthly salary before deductions
+                                </div>
+                                {errors[AstroInputTypesEnum.MONTHLY_SALARY]?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.MONTHLY_SALARY]?.message}</div>
+                                )}
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label htmlFor="tax" className="form-label">
+                                    Tax <span style={{ color: '#64748B', fontWeight: 500 }}>(Optional)</span>
+                                </label>
+                                <input
+                                    id="tax"
+                                    type="number"
+                                    min="0"
+                                    className="form-control"
+                                    placeholder="e.g. 200"
+                                    autoComplete="nope"
+                                    {...register('tax', { min: { value: 0, message: 'Tax cannot be negative' } })}
+                                />
+                                <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B', marginTop: '6px' }}>
+                                    Leave blank or 0 if not applicable
+                                </div>
+                                {errors.tax?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors.tax?.message}</div>
+                                )}
+                            </div>
+
+                            <div className="col-12 col-md-4">
+                                <label htmlFor="tds" className="form-label">
+                                    TDS <span style={{ color: '#64748B', fontWeight: 500 }}>(Optional)</span>
+                                </label>
+                                <input
+                                    id="tds"
+                                    type="number"
+                                    min="0"
+                                    className="form-control"
+                                    placeholder="e.g. 1500"
+                                    autoComplete="nope"
+                                    {...register('tds', { min: { value: 0, message: 'TDS cannot be negative' } })}
+                                />
+                                <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B', marginTop: '6px' }}>
+                                    Pre-filled automatically when editing
+                                </div>
+                                {errors.tds?.message && (
+                                    <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors.tds?.message}</div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Bottom Action Strip (Exact Figma 07) */}
+                    <div
+                        className="hrms-card d-flex flex-wrap align-items-center justify-content-between gap-3"
+                        style={{ padding: '16px 24px' }}
+                    >
+                        <div className="d-flex align-items-center" style={{ gap: '12px' }}>
+                            <style>
+                                {`
+                                    #panelAttendanceSwitch:checked {
+                                        background-color: #1F7494 !important;
+                                        border-color: #1F7494 !important;
+                                    }
+                                    #panelAttendanceSwitch:focus {
+                                        box-shadow: 0 0 0 3px rgba(31, 116, 148, 0.16) !important;
+                                    }
+                                `}
+                            </style>
+                            <div className="form-check form-switch mb-0">
+                                <input
+                                    className="form-check-input"
+                                    type="checkbox"
+                                    role="switch"
+                                    id="panelAttendanceSwitch"
+                                    style={{ width: '42px', height: '22px', cursor: 'pointer', marginTop: 0 }}
+                                    {...register('is_panel_attendance')}
+                                />
+                            </div>
+                            <label htmlFor="panelAttendanceSwitch" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', cursor: 'pointer', margin: 0 }}>
+                                Enable Panel Attendance Check-in / Check-out
+                            </label>
+                        </div>
+
+                        <div className="d-flex align-items-center" style={{ gap: '10px' }}>
+                            <button
+                                type="button"
+                                className="btn btn-light"
+                                style={{ height: '42px', minWidth: '100px' }}
+                                onClick={() => navigation(PATHS?.EMPLOYEE_LIST)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="btn btn-primary"
+                                style={{ height: '42px', minWidth: '140px' }}
+                            >
+                                {userData ? 'Update Employee' : 'Save Employee'}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                {/* Salary Increment History Card (Only in Edit mode) */}
+                {userData && (
+                    <div className="hrms-card mt-3" style={{ overflow: 'hidden' }}>
+                        <div
+                            className="d-flex flex-wrap align-items-center justify-content-between gap-2"
+                            style={{ padding: '18px 24px', borderBottom: '1px solid #EEF2F6' }}
+                        >
+                            <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#0F172A', margin: 0 }}>
+                                Salary Increment History
+                            </h3>
+                            <button
+                                type="button"
+                                className="btn d-inline-flex align-items-center"
+                                onClick={handleAddClick}
+                                style={{
+                                    height: '38px',
+                                    padding: '0 16px',
+                                    borderRadius: '10px',
+                                    backgroundColor: '#EAF4F8',
+                                    color: '#1F7494',
+                                    border: 'none',
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                    gap: '6px',
+                                }}
+                            >
+                                <i className="ti ti-plus" /> Record Increment
+                            </button>
+                        </div>
+
+                        <div className="table-responsive">
+                            <table className="table mb-0 align-middle">
+                                <thead>
+                                    <tr>
+                                        <th style={{ padding: '12px 24px' }}>Effective Date</th>
+                                        <th style={{ padding: '12px 16px' }}>Old Salary</th>
+                                        <th style={{ padding: '12px 16px' }}>Increment</th>
+                                        <th style={{ padding: '12px 16px' }}>New Salary</th>
+                                        <th style={{ padding: '12px 16px' }}>Percentage</th>
+                                        <th style={{ padding: '12px 24px' }}>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {userDetails?.salary_history?.length > 0 ? (
+                                        userDetails.salary_history.map((history, index) => {
+                                            const oldVal = Number(history?.old_salary || 0);
+                                            const incVal = Number(history?.increment_amount || 0);
+                                            const pct = oldVal > 0 ? ((incVal / oldVal) * 100).toFixed(1) : null;
+                                            return (
+                                                <tr key={index}>
+                                                    <td style={{ padding: '13px 24px', fontWeight: 600, color: '#0F172A' }}>
+                                                        {formatDate(history?.increment_date, DateFormat?.DATE_FORMAT) || 'N/A'}
+                                                    </td>
+                                                    <td style={{ padding: '13px 16px' }}>₹ {history?.old_salary || '0'}</td>
+                                                    <td style={{ padding: '13px 16px' }}>
+                                                        <span style={{ fontWeight: 600, color: incVal > 0 ? '#059669' : incVal < 0 ? '#DC2626' : '#334155' }}>
+                                                            {incVal > 0 ? '+' : ''}₹ {history?.increment_amount || '0'}
+                                                        </span>
+                                                    </td>
+                                                    <td style={{ padding: '13px 16px', fontWeight: 600, color: '#0F172A' }}>
+                                                        ₹ {history?.new_salary || '0'}
+                                                    </td>
+                                                    <td style={{ padding: '13px 16px' }}>
+                                                        {pct !== null ? (
+                                                            <span
+                                                                className={`badge status_font ${incVal >= 0 ? 'status-success' : 'status-danger'}`}
+                                                            >
+                                                                {incVal > 0 ? '+' : ''}{pct}%
+                                                            </span>
+                                                        ) : (
+                                                            '-'
+                                                        )}
+                                                    </td>
+                                                    <td style={{ padding: '13px 24px' }}>
+                                                        <div className="action-btn">
+                                                            <a className="cursor_pointer" onClick={(e) => handleEditClick(e, history)} title="Edit">
+                                                                <i className="ti ti-edit" />
+                                                            </a>
+                                                            <a className="delete cursor_pointer" onClick={(e) => handleDeleteClick(e, history)} title="Delete">
+                                                                <i className="ti ti-trash" />
+                                                            </a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })
+                                    ) : (
+                                        <tr>
+                                            <td colSpan="6" className="p-4 text-center text-muted">
+                                                No Salary Increment History Found
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Delete Modal */}
+            {customModel?.isOpen && customModel?.modalType === ModelName.DELETE_MODEL && (
+                <Model>
+                    <DeleteComponent onConfirm={handleConfirmDelete} />
+                </Model>
+            )}
+
+            {/* Add / Edit Salary Modal */}
+            {customModel?.isOpen && customModel?.modalType === ModelName.EDIT_SALARY_MODEL && (
+                <Model title={isAddMode ? 'Add Salary Increment' : 'Edit Salary History'}>
+                    <div className="p-2">
+                        <div className="text-start">
+                            <div className="mb-3">
+                                <label className="form-label">
+                                    Monthly Salary <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    className="form-control"
+                                    placeholder="Enter Monthly Salary"
+                                    value={editSalary}
+                                    onChange={(e) => {
+                                        setEditSalary(e.target.value);
+                                        setFormErrors({ ...formErrors, salary: null });
+                                    }}
+                                />
+                                {formErrors.salary && <div className="text-danger mt-1" style={{ fontSize: '12px' }}>{formErrors.salary}</div>}
+                            </div>
+                            <div className="mb-3">
+                                <label className="form-label">
+                                    Increment Date <span style={{ color: '#DC2626' }}>*</span>
+                                </label>
+                                <DatePicker
+                                    className="form-control w-100"
+                                    format={DateFormat?.DATE_FORMAT || 'DD-MM-YYYY'}
+                                    value={editDate}
+                                    onChange={(date) => {
+                                        setEditDate(date);
+                                        setFormErrors({ ...formErrors, date: null });
+                                    }}
+                                    allowClear={false}
+                                />
+                                {formErrors.date && <div className="text-danger mt-1" style={{ fontSize: '12px' }}>{formErrors.date}</div>}
+                            </div>
+                        </div>
+                        <div className="d-flex justify-content-end gap-2 mt-4">
+                            <button type="button" className="btn btn-light" style={{ height: '42px', padding: '0 20px' }} onClick={() => closeModel(dispatch)}>
+                                Cancel
+                            </button>
+                            <button type="button" className="btn btn-primary" style={{ height: '42px', padding: '0 22px' }} onClick={handleEditSubmit}>
+                                {isAddMode ? 'Add Increment' : 'Save Changes'}
+                            </button>
+                        </div>
+                    </div>
+                </Model>
+            )}
         </>
-    )
+    );
 }

@@ -1,18 +1,18 @@
 
 //  date formate 
 export const DateFormat = {
-    DATE_FORMAT: "DD-MM-YYYY", // 2024-06-12
+    DATE_FORMAT: "DD/MM/YYYY", // 21/07/2026 (global display format)
     ABBREVIATED_DATE_FORMAT: "D MMM", // 12 Jun
-    ABBREVIATED_FULL_DATE_FORMAT: "DD MMM YYYY", // 12 Jun, 2024
-    DATE_SLASH_FORMAT: "DD/MM/YYYY", // 12/06/2024
-    DATE_YEAR_WISE_SLASH_TIME_FORMAT: "DD / MM / YYYY h:mm A", // 2024-06-12 3:45 PM
-    DATE_TIME_FORMAT: "DD MMMM YYYY", // 12 Jun 2024, 03:45 PM
-    DATE_TIME_MONTH_WISE_FORMAT: "MMM DD YYYY, hh:mm A", // Jun 12 2024, 03:45 PM
-    DATE_DASH_TIME_FORMAT: "YYYY-MM-DD", // 12-6-2024 3:45 PM
-    DATE_LOCAL_DASH_TIME_FORMAT: "YYYY-MM-DD", // 2024-06-12T15:45
-    DATE_DOT_TIME_FORMAT: "DD-MM-YYYY H:mm", // 12.06.2024 15:45
-    DATE_WEEK_MONTH_NAME_FORMAT: "DD-MM-YYYY , ddd",
-    DATE_WEEK_MONTH_NAME_FORMAT_WEEK: "DD-MM-YYYY , dddd",
+    ABBREVIATED_FULL_DATE_FORMAT: "DD/MM/YYYY", // 21/07/2026
+    DATE_SLASH_FORMAT: "DD/MM/YYYY", // 21/07/2026
+    DATE_YEAR_WISE_SLASH_TIME_FORMAT: "DD/MM/YYYY h:mm A", // 21/07/2026 3:45 PM
+    DATE_TIME_FORMAT: "DD/MM/YYYY", // 21/07/2026
+    DATE_TIME_MONTH_WISE_FORMAT: "DD/MM/YYYY, hh:mm A", // 21/07/2026, 03:45 PM
+    DATE_DASH_TIME_FORMAT: "YYYY-MM-DD", // API wire format (do not change)
+    DATE_LOCAL_DASH_TIME_FORMAT: "YYYY-MM-DD", // API wire format (do not change)
+    DATE_DOT_TIME_FORMAT: "DD/MM/YYYY H:mm", // 21/07/2026 15:45
+    DATE_WEEK_MONTH_NAME_FORMAT: "DD/MM/YYYY, ddd",
+    DATE_WEEK_MONTH_NAME_FORMAT_WEEK: "DD/MM/YYYY, dddd",
     DATE_WEEK_NAME_FORMAT: "dddd",
     DATE_WEEK_NAME_FORMAT_YEAR: "YYYY",
     DATE_MONTH_NAME_FORMAT: "(MMMM - MM)",
@@ -1908,44 +1908,50 @@ export const TaskStatus = {
     to_do: {
         u_key: 'task_status',
         label: "To Do",
-        color: "#fff4e5",       // light blue background
-        border: "#ff9800",
-        textColor: "#ff9800",
+        color: "#F1F5F9",
+        border: "#CBD5E1",
+        dot: "#64748B",
+        textColor: "#334155",
     },
     in_progress: {
         u_key: 'task_status',
         label: "In Progress",
-        color: "#CCE5FF",       // light blue background
-        border: "#1F7494",
-        textColor: "#1F7494",
+        color: "#EAF4F8",
+        border: "rgba(31, 116, 148, 0.30)",
+        dot: "#1F7494",
+        textColor: "#165A75",
     },
     pending: {
         u_key: 'task_status',
         label: "Pending",
-        color: "#FFF3CD",       // light yellow
-        border: "#FFCA2C",
-        textColor: "#856404",
+        color: "#FFFBEB",
+        border: "rgba(217, 119, 6, 0.34)",
+        dot: "#D97706",
+        textColor: "#B45309",
     },
     completed: {
         u_key: 'task_status',
         label: "Completed",
-        color: "#D4EDDA",       // light green
-        border: "#1d8149",
-        textColor: "#155724",
+        color: "#ECFDF5",
+        border: "rgba(5, 150, 105, 0.32)",
+        dot: "#059669",
+        textColor: "#047857",
     },
     resolved: {
         u_key: 'ticket_status',
         label: "Resolved",
-        color: "#D1ECF1",       // light cyan
-        border: "#0C5460",
-        textColor: "#0C5460",
+        color: "#ECFDF5",
+        border: "rgba(5, 150, 105, 0.32)",
+        dot: "#059669",
+        textColor: "#047857",
     },
     open: {
         u_key: 'ticket_status',
         label: "Open",
-        color: "#F8D7DA",       // light red
-        border: "#c82333",
-        textColor: "#721c24",
+        color: "#FEF2F2",
+        border: "rgba(220, 38, 38, 0.30)",
+        dot: "#DC2626",
+        textColor: "#B91C1C",
     },
 };
 

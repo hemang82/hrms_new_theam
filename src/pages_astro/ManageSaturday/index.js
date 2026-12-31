@@ -1,17 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $ from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { EditUser, CustomerList, editSaturday } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
@@ -54,7 +49,7 @@ export default function ManageSaturday() {
     const [filters, setFilters] = useState({ global: { value: '' } });
     const [sortField, setSortField] = useState('created_at');
     const [sortOrder, setSortOrder] = useState(-1);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
     const [page, setPage] = useState(1);
 
     const hasInitialLoaded = useRef(false);
@@ -219,68 +214,105 @@ export default function ManageSaturday() {
             }
         };
         return (
-            <Col xs={12} md={6} lg={4} className="mb-4 saturday_month_view">
-                <motion.div whileHover={{ scale: 1.02 }}>
-                    <Card
-                        className={`shadow-sm rounded-3 border-1 border-light ${monthObj.is_current ? "green_border" : "red_border"}`}
-                        style={{ minHeight: "325px" }}
-                    >
-                        <Card.Body className="p-3">
-                            <h5 className="text-center mb-4 fw-semibold text-custom-theam fontSize16">
-                                {dayjs(`${dayjs().year()}-${monthObj.month}-01`).format("MMMM YYYY")}
-                            </h5>
+            <div className="d-flex w-100">
+                <div
+                    className="hrms-card w-100 d-flex flex-column"
+                    style={{
+                        borderRadius: '14px',
+                        padding: '16px 18px',
+                        borderTop: `3px solid ${monthObj.is_current ? '#1F7494' : '#E2E8F0'}`,
+                        backgroundColor: '#FFFFFF',
+                    }}
+                >
+                    <div className="d-flex align-items-center justify-content-between mb-3 pb-2" style={{ borderBottom: '1px solid #EEF2F6' }}>
+                        <h6 className="mb-0" style={{ fontSize: '14.5px', fontWeight: 600, color: '#0F172A' }}>
+                            {dayjs(`${dayjs().year()}-${monthObj.month}-01`).format("MMMM YYYY")}
+                        </h6>
+                        {monthObj.is_current ? (
+                            <span className="badge status_font status-blue" style={{ height: '22px', fontSize: '10.5px', padding: '0 9px' }}>
+                                Current
+                            </span>
+                        ) : (
+                            <span style={{ fontSize: '11.5px', fontWeight: 500, color: '#94A3B8' }}>
+                                {saturdays.slice(0, 5).filter((s) => s.type === 'working').length} working
+                            </span>
+                        )}
+                    </div>
 
-                            <Row className="fw-semibold custom_border_bottom pb-2 mb-2 text-muted small">
-                                <Col xs={4}>Date</Col>
-                                <Col xs={2}>Day's</Col>
-                                <Col xs={4}>Day Type</Col>
-                                <Col xs={2}>Status</Col>
-                            </Row>
+                    <div className="d-flex align-items-center mb-1 px-1" style={{ fontSize: '10.5px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        <div style={{ flex: '0 0 38%' }}>Date</div>
+                        <div style={{ flex: '0 0 18%' }}>Sat #</div>
+                        <div style={{ flex: '1' }}>Type</div>
+                        <div style={{ width: '48px', textAlign: 'right' }}>Toggle</div>
+                    </div>
 
-                            {saturdays.slice(0, 5).map((rowData) => (
-                                <Row key={rowData.id} className="align-items-center custom_border_bottom py-2">
-                                    <Col xs={4}>{dayjs(rowData.date).format("DD-MM-YYYY")}</Col>
-                                    <Col xs={2}>{getSaturdayOrdinal(rowData.date) || "-"}</Col>
-                                    <Col xs={4}>
+                    <div className="d-flex flex-column">
+                        {saturdays.slice(0, 5).map((rowData, i) => {
+                            const isWorking = rowData.type === "working";
+                            return (
+                                <div
+                                    key={rowData.id}
+                                    className="d-flex align-items-center px-1"
+                                    style={{
+                                        paddingTop: '9px',
+                                        paddingBottom: '9px',
+                                        borderTop: i > 0 ? '1px solid #F1F5F9' : 'none',
+                                    }}
+                                >
+                                    <div style={{ flex: '0 0 38%', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>
+                                        {dayjs(rowData.date).format(DateFormat?.DATE_FORMAT || "DD/MM/YYYY")}
+                                    </div>
+                                    <div style={{ flex: '0 0 18%', fontSize: '12px', fontWeight: 500, color: '#64748B' }}>
+                                        {getSaturdayOrdinal(rowData.date) || "-"}
+                                    </div>
+                                    <div style={{ flex: '1' }}>
                                         <span
-                                            className={`badge me-2 text-light rounded-4 fontSize14 ${getAttendanceStatusColor(rowData?.type) || "bg-secondary"}`}
+                                            className={`badge status_font ${isWorking ? 'status-success' : 'status-warning'}`}
+                                            style={{ height: '24px', fontSize: '11px', padding: '0 9px' }}
                                         >
-                                            {getStatus(rowData?.type) || "-"}
+                                            <span
+                                                style={{
+                                                    width: '6px',
+                                                    height: '6px',
+                                                    borderRadius: '999px',
+                                                    backgroundColor: isWorking ? '#059669' : '#D97706',
+                                                    display: 'inline-block',
+                                                }}
+                                            />
+                                            {isWorking ? 'Working' : 'Off'}
                                         </span>
-                                    </Col>
-                                    <Col xs={2}>
-                                        <div className="position-relative d-inline-block">
-                                            <div className="toggle-switch">
-                                                <input
-                                                    type="checkbox"
-                                                    id={`customSoftSwitch-${rowData.id}`}
-                                                    checked={rowData.type === "working"}
-                                                    onChange={() => handleToggle(rowData)}
-                                                    disabled={loadingId === rowData.id}
-                                                />
-                                                <label
-                                                    htmlFor={`customSoftSwitch-${rowData.id}`}
-                                                    className={`toggle-switch-label ${rowData.type === "working" ? "active" : ""}`}
-                                                >
-                                                    <span className="toggle-switch-slider"></span>
-                                                </label>
-                                            </div>
-                                            {loadingId === rowData.id && (
-                                                <div
-                                                    className="position-absolute top-50 start-50 translate-middle"
-                                                    style={{ pointerEvents: "none" }}
-                                                >
-                                                    <Spinner animation="border" size="sm" />
-                                                </div>
-                                            )}
+                                    </div>
+                                    <div className="position-relative d-flex justify-content-end" style={{ width: '48px' }}>
+                                        <div className="toggle-switch" style={{ transform: 'scale(0.9)', transformOrigin: 'right center' }}>
+                                            <input
+                                                type="checkbox"
+                                                id={`customSoftSwitch-${rowData.id}`}
+                                                checked={isWorking}
+                                                onChange={() => handleToggle(rowData)}
+                                                disabled={loadingId === rowData.id}
+                                            />
+                                            <label
+                                                htmlFor={`customSoftSwitch-${rowData.id}`}
+                                                className={`toggle-switch-label ${isWorking ? "active" : ""}`}
+                                            >
+                                                <span className="toggle-switch-slider"></span>
+                                            </label>
                                         </div>
-                                    </Col>
-                                </Row>
-                            ))}
-                        </Card.Body>
-                    </Card>
-                </motion.div>
-            </Col>
+                                        {loadingId === rowData.id && (
+                                            <div
+                                                className="position-absolute top-50 start-50 translate-middle"
+                                                style={{ pointerEvents: "none" }}
+                                            >
+                                                <Spinner animation="border" size="sm" />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
         );
     };
 
@@ -289,47 +321,43 @@ export default function ManageSaturday() {
             <div className="container-fluid mw-100">
                 <SubNavbar title={"Saturday List"} header={'Saturday List'} />
                 <div className="widget-content searchable-container list">
-
-                    <div className="card card-body mb-2 p-3 mb-2">
-                        <div className="row g-3 ">
-                            <div className="col-12 col-md-6 col-lg-8">
+                    {/* Clean Single-Row Year Filter Toolbar */}
+                    <div className="hrms-card mb-3" style={{ padding: '12px 16px', borderRadius: '14px' }}>
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                <span style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
+                                    Saturday Schedule – {formatDateDyjs(startDate, 'YYYY')}
+                                </span>
+                                <span className="badge status_font status-blue">
+                                    {saturdayList?.length || 0} months
+                                </span>
                             </div>
 
-                            <div className="col-12 col-md-6 col-lg-2">
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <DatePicker
-                                    className="custom-datepicker w-100 p-2"
-                                    picker="year"   // ✅ only year picker
-                                    format="YYYY"   // ✅ show only year
-                                    value={startDate}
-                                    onChange={(date) => {
-                                        setStartDate(date);
-                                        onChangeApiCalling({
-                                            date: date,
-                                        });
-                                    }}
-                                />
-                            </div>
+                            <DatePicker
+                                className="custom-datepicker"
+                                picker="year"
+                                allowClear={false}
+                                format="YYYY"
+                                value={startDate}
+                                style={{ height: '40px', minHeight: '40px', width: '116px', borderRadius: '10px', backgroundColor: '#FFFFFF' }}
+                                onChange={(date) => {
+                                    setStartDate(date);
+                                    onChangeApiCalling({
+                                        date: date,
+                                    });
+                                }}
+                            />
                         </div>
                     </div>
 
-                    <div className="card card-body">
-                        <div className="gx-4 gy-4">
-                            <Row className="gx-4 gy-4 saturday_month_view_section">
-                                {saturdayList?.length > 0 ? saturdayList?.map((monthObj) => (
-                                    <SaturdayMonthCard key={monthObj?.month} monthObj={monthObj} />
-                                )) : (<>
-                                    <Col xs={12}>
-                                        <NoDataFound />
-                                    </Col>
-                                </>)}
-                            </Row>
-                        </div>
-                        {/* <div className=''>
-                            <Pagination per_page={perPage} pageCount={saturdayList?.total_count} onPageChange={onPageChange} page={page} />
-                        </div> */}
+                    <div className="saturday_month_view_section hrms-saturday-grid">
+                        {saturdayList?.length > 0 ? saturdayList?.map((monthObj) => (
+                            <SaturdayMonthCard key={monthObj?.month} monthObj={monthObj} />
+                        )) : (
+                            <div className="hrms-card p-4" style={{ gridColumn: '1 / -1' }}>
+                                <NoDataFound />
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

@@ -1,15 +1,12 @@
 import Constatnt from "./constant";
 import CryptoJS from 'crypto-js';
-// import { toast } from "react-toastify";
+// sonner replaces react-toastify
 import { toast } from "sonner";
 import Swal from "sweetalert2";
 import React, { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 // import { getCountryListApiCall } from "../Store/slices/MasterSlice";
 import dayjs from "dayjs";
-import ExcelJS from 'exceljs';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -311,8 +308,9 @@ const ExportToCSV = (data, fileName) => {
     }
 };
 
-const ExportToExcel = (data, fileName) => {
+const ExportToExcel = async (data, fileName) => {
     try {
+        const ExcelJS = (await import('exceljs')).default;
         const columns = Object.keys(data[0])?.map(item => item?.replace('_', ' ')?.toUpperCase());
         const columns1 = Object.keys(data[0]);
 
@@ -329,22 +327,23 @@ const ExportToExcel = (data, fileName) => {
             ws.addRow(row);
         });
 
-        wb.xlsx.writeBuffer().then(buffer => {
-            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-            const link = document.createElement('a');
-            link.href = window.URL.createObjectURL(blob);
-            link.setAttribute('download', `${fileName}.xlsx`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        });
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const link = document.createElement('a');
+        link.href = window.URL.createObjectURL(blob);
+        link.setAttribute('download', `${fileName}.xlsx`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     } catch (error) {
         TOAST_ERROR(error);
     }
 };
 
-const ExportToPdf = (data, fileName, header) => {
+const ExportToPdf = async (data, fileName, header) => {
     try {
+        const { default: jsPDF } = await import('jspdf');
+        await import('jspdf-autotable');
         const doc = new jsPDF();
         doc.setFontSize(18);
         doc.text(header, 14, 10);

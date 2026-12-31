@@ -1,17 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $ from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { addHolidays, deleteHolidays, updateHolidays } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
@@ -30,7 +25,6 @@ import dayjs from 'dayjs';
 import { PATHS } from '../../Router/PATHS';
 import { FaCalendarAlt, FaFlag, FaHeart } from 'react-icons/fa';
 import { Container, Row, Col, Card, Button, Image, Badge } from 'react-bootstrap';
-import { Calendar } from "react-bootstrap-icons";
 import { CiCalendarDate } from 'react-icons/ci';
 import { GoDotFill } from "react-icons/go";
 import { motion } from "framer-motion";
@@ -199,120 +193,162 @@ export default function ManageBirthday() {
     }
 
     const BirthDayCard = ({ birthday }) => {
-        const isBirthdayToday =
-            dayjs().format("MM-DD") === dayjs(birthday?.birth_date).format("MM-DD");
+        const today = dayjs().startOf("day");
+        const bdayRaw = birthday?.birth_date ? dayjs(birthday.birth_date) : null;
+        const bdayThisYear =
+            bdayRaw && bdayRaw.isValid()
+                ? dayjs(`${today.year()}-${bdayRaw.format("MM-DD")}`)
+                : null;
+        const isBirthdayToday = Boolean(bdayThisYear && bdayThisYear.isSame(today, "day"));
+        const isUpcoming = Boolean(bdayThisYear && bdayThisYear.isAfter(today, "day"));
+        const borderColor = isBirthdayToday ? '#059669' : isUpcoming ? '#1F7494' : '#EF4444';
+        const tintBg = isBirthdayToday ? '#ECFDF5' : isUpcoming ? '#EAF4F8' : '#FEF2F2';
+        const tintColor = isBirthdayToday ? '#059669' : isUpcoming ? '#1F7494' : '#DC2626';
+        const nameStr = birthday?.name || "Employee Name";
+        const initials = nameStr
+            .split(" ")
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((p) => p[0].toUpperCase())
+            .join("");
 
         return (
-            <Col xs={12} sm={6} md={4} lg={3} className="mb-4">
-                <motion.div whileHover={{ scale: 1.02 }}>
-                    <Card
-                        className={`shadow-sm h-100 rounded-3 border-1 border-light position-relative overflow-hidden ${birthday?.is_upcoming ? 'green_border' : 'red_border'}`}
+            <Col xs={12} sm={6} md={4} lg={3} className="d-flex">
+                <div
+                    className="hrms-card w-100 d-flex flex-column align-items-center text-center"
+                    style={{
+                        padding: '20px 16px',
+                        borderRadius: '14px',
+                        backgroundColor: '#FFFFFF',
+                        border: `1.5px solid ${borderColor}`,
+                    }}
+                >
+                    <div
+                        className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                        style={{
+                            width: '56px',
+                            height: '56px',
+                            backgroundColor: tintBg,
+                            color: tintColor,
+                            fontSize: '18px',
+                            fontWeight: 600,
+                            flexShrink: 0,
+                        }}
                     >
-                        {isBirthdayToday && (
-                            <Badge
-                                style={{
-                                    fontSize: "0.75rem",
-                                    boxShadow: "0 2px 4px rgba(0, 0, 0, 0.15)",
-                                }}
-                                className="position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill text-white badgecolor"
-                            >
-                                🎉 Happy Birthday!
-                            </Badge>
-                        )}
+                        {initials || '?'}
+                    </div>
 
-                        <Card.Body className="d-flex flex-column justify-content-center align-items-center text-center p-3">
-                            {/* Profile Image */}
-                            <Image
-                                // src={birthday?.profileImage || `${process.env.PUBLIC_URL}/dist/images/logos/hrms_icon.png`}
-                                src={birthday?.profileImage || `${Constatnt?.DEFAULT_IMAGE}`}
-                                roundedCircle
-                                fluid
-                                style={{
-                                    width: "90px",
-                                    height: "90px",
-                                    objectFit: "cover",
-                                }}
-                                className="border border-2 border-white shadow-sm mb-3"
-                                alt={birthday?.name || "Employee Profile"}
-                            />
+                    <div
+                        className="text-truncate w-100"
+                        style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize', marginBottom: '2px' }}
+                    >
+                        {nameStr}
+                    </div>
 
-                            {/* Name */}
-                            <h5
-                                className="fw-bold mb-1 fontSize16 fs-sm-5 text-capitalize text-dark truncate-text"
-                                style={{
-                                    maxWidth: "100%",
-                                }}
-                            >
-                                {birthday?.name || "Employee Name"}
-                            </h5>
+                    <div
+                        className="text-truncate w-100 mb-3"
+                        style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B' }}
+                    >
+                        {birthday?.employee_id || '—'}
+                    </div>
 
-                            <small
-                                className="text-muted fw-semibold mb-3 truncate-text"
-                                style={{ maxWidth: "90%" }}
-                            >
-                                Employee ID: {birthday?.employee_id}
-                            </small>
-
-                            <div
-                                className="d-flex align-items-center justify-content-center fs-6 fw-semibold"
-                                style={{
-                                    color: "#1f7494",
-                                    background: birthday?.is_upcoming ? "#ebf1f6" : "#f8f9fa",
-                                    borderRadius: "12px",
-                                    padding: "5px 10px",
-                                    minWidth: "max-content", // so the box fits content
-                                    whiteSpace: "nowrap",
-                                    border: '2px solid greay'
-                                }}
-                            >
-                                <CiCalendarDate
-                                    className="me-2 flex-shrink-0"
-                                    size={20}
-                                    style={{ color: "#1f7494" }}
-                                />
-                                <span className="truncate-date">
-                                    {dayjs(birthday?.birth_date).format("DD MMM YYYY")}
-                                </span>
-                            </div>
-                        </Card.Body>
-                    </Card>
-                </motion.div>
+                    <div
+                        className="d-inline-flex align-items-center mt-auto"
+                        style={{
+                            color: tintColor,
+                            backgroundColor: tintBg,
+                            borderRadius: '999px',
+                            padding: '5px 12px',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            gap: '6px',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        <CiCalendarDate size={16} style={{ flexShrink: 0 }} />
+                        <span>{bdayRaw && bdayRaw.isValid() ? bdayRaw.format(DateFormat?.DATE_FORMAT || "DD/MM/YYYY") : '—'}</span>
+                    </div>
+                </div>
             </Col>
         );
     }
 
+    const visibleBirthdays = (customerList || []).filter((b) => {
+        const q = globalFilterValue.trim().toLowerCase();
+        if (!q) return true;
+        return `${b?.name || ''} ${b?.employee_id || ''}`.toLowerCase().includes(q);
+    });
+
     return (
         <>
             <div className="container-fluid mw-100">
-                <SubNavbar title={"  Employees' Birthdays"} header={"  Employees' Birthdays"} />
+                <SubNavbar title={"Employees' Birthdays"} header={"Employees' Birthdays"} />
 
-                <div className="card card-body p-2 mb-2">
-                    <div className="row">
-                        <h3 className="text-center text-custom-theam mt-2 fw-semibold">  Employees' Birthdays</h3>
+                {/* Clean Single-Row Birthday Toolbar */}
+                <div className="hrms-card mb-3" style={{ padding: '12px 16px', borderRadius: '14px' }}>
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div className="position-relative" style={{ flex: '1 1 200px', maxWidth: '280px', minWidth: '160px' }}>
+                            <input
+                                type="text"
+                                className="form-control ps-5"
+                                id="input-search-bday"
+                                placeholder="Search employee..."
+                                value={globalFilterValue}
+                                onChange={(e) => setGlobalFilterValue(e.target.value)}
+                                style={{
+                                    height: '40px',
+                                    minHeight: '40px',
+                                    backgroundColor: '#FFFFFF',
+                                    borderColor: '#E2E8F0',
+                                    borderRadius: '10px',
+                                    fontSize: '13px',
+                                    paddingRight: globalFilterValue ? '34px' : '12px',
+                                }}
+                            />
+                            <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-5 ms-3" style={{ color: '#64748B', pointerEvents: 'none' }} />
+                            {globalFilterValue && (
+                                <button
+                                    type="button"
+                                    aria-label="Clear search"
+                                    onClick={() => setGlobalFilterValue('')}
+                                    className="border-0 bg-transparent position-absolute top-50 end-0 translate-middle-y me-2 d-inline-flex align-items-center justify-content-center"
+                                    style={{ color: '#94A3B8', padding: '4px', cursor: 'pointer' }}
+                                >
+                                    <i className="ti ti-x" style={{ fontSize: '14px' }} />
+                                </button>
+                            )}
+                        </div>
+                        <span className="badge status_font status-blue">
+                            {visibleBirthdays.length} employees
+                        </span>
                     </div>
                 </div>
 
-                <div className="card card-body">
-                    <div className="my-2 p-2">
-                        <Row >
-                            {customerList?.length > 0 && customerList?.map((birthday) => (
-                                <BirthDayCard key={birthday?.id} birthday={birthday} />
-                            ))}
-                        </Row>
+                {visibleBirthdays.length > 0 ? (
+                    <Row className="g-3">
+                        {visibleBirthdays.map((birthday) => (
+                            <BirthDayCard key={birthday?.id} birthday={birthday} />
+                        ))}
+                    </Row>
+                ) : (
+                    <div className="hrms-card text-center" style={{ padding: '40px', color: '#64748B', fontSize: '13.5px' }}>
+                        No birthdays found.
                     </div>
-                    <div className=''>
-                        <Pagination per_page={perPage} pageCount={customerList?.total_count} onPageChange={onPageChange} page={page} />
-                    </div>
-                </div>
+                )}
             </div>
 
             <div className={`modal custom-modal  ${scheduleModel ? "fade show d-block " : "d-none"}`}
                 id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
                 <div className="modal-dialog modal-dialog-centered modal-sm modal-md modal-lg" role="document">
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary " style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{is_edit ? 'Edit' : 'Add'} Holidays</h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeModelFunc() }} />
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>{is_edit ? 'Edit Holiday' : 'Add Holiday'}</h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {is_edit ? 'Update holiday title and date' : 'Create a new company holiday entry'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeModelFunc() }} />
                         </div>
                         <div className="modal-body">
                             <form onSubmit={handleSubmit(onSubmitData)}>

@@ -1,21 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $ from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { addHolidays, deleteHolidays, updateHolidays } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getHolidayListThunk, getSalaryListThunk, setLoader, updateCustomerList, updateHolidayList, updateIntrestList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getHolidayListThunk, getSalaryListThunk, setLoader, updateCustomerList, updateHolidayList, updateIntrestList } from '../../Store/slices/MasterSlice';
 import Constatnt, { Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, disableFutureDates, formatDate, formatDateDyjs, openModel, textInputValidation } from '../../config/commonFunction';
@@ -33,14 +28,16 @@ import { CiCalendarDate } from 'react-icons/ci';
 import { GoDotFill } from "react-icons/go";
 import { FaEdit, FaTrashAlt } from 'react-icons/fa';
 import { NoDataFound } from '../CommonPages/NoDataFound';
+import TableSkeleton from '../../components/ui/TableSkeleton';
 
 export default function ManageEMISchedule() {
 
     let navigat = useNavigate();
     const dispatch = useDispatch();
     const { register, handleSubmit, setValue, clearErrors, reset, watch, control, formState: { errors } } = useForm();
-    const { holidayList: { data: listHoliday }, } = useSelector((state) => state.masterslice);
+    const { holidayList: { data: listHoliday }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
+    const isHolidayLoading = (loadingByKey?.holidayList || 0) > 0;
 
     const [selectedUser, setSelectedUser] = useState()
     const [startDate, setStartDate] = useState(dayjs());
@@ -71,7 +68,8 @@ export default function ManageEMISchedule() {
     };
 
     useEffect(() => {
-        if (listHoliday?.length === 0) {
+        const last = lastFetched?.holidayList || 0;
+        if (!listHoliday || listHoliday.length === 0 || Date.now() - last > STALE_MS) {
             fetchData();
         }
     }, []);
@@ -199,52 +197,42 @@ export default function ManageEMISchedule() {
     }
 
     const FestivalCard = ({ festival }) => {
+        const today = dayjs().startOf("day");
+        const hDate = festival?.date ? dayjs(festival.date).startOf("day") : null;
+        const isToday = Boolean(hDate && hDate.isValid() && hDate.isSame(today, "day"));
+        const isUpcoming = Boolean(hDate && hDate.isValid() && hDate.isAfter(today, "day"));
+        const borderColor = isToday ? '#059669' : isUpcoming ? '#1F7494' : '#EF4444';
+        const iconColor = isToday ? '#059669' : isUpcoming ? '#1F7494' : '#DC2626';
         return (
-            <Col xs={12} sm={12} md={6} lg={4} className="mb-4">
-                <Card
-                    className={`shadow-sm h-100 rounded-3 border-0 position-relative ${festival?.is_upcoming ? 'green_border' : 'red_border'}`}
+            <Col xs={12} md={6} lg={4}>
+                <div
+                    className="hrms-card h-100 position-relative"
+                    style={{
+                        padding: '18px 20px',
+                        borderRadius: '14px',
+                        backgroundColor: '#FFFFFF',
+                        border: `1.5px solid ${borderColor}`,
+                    }}
                 >
-                    <div className="position-absolute top-0 end-0 m-2 d-flex gap-2">
-                        {/* Edit */}
-                        <button
-                            className="btn btn-sm btn-light shadow-sm rounded-circle"
-                            onClick={() => { editFunction(festival) }}
-                            title="Edit"
-                        >
-                            <i className="ti ti-edit fontSize16 text-custom-theam"></i>
-                        </button>
-
-                        <button
-                            className="btn btn-sm btn-light shadow-sm rounded-circle"
-                            onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(festival) }}
-                            title="Delete"
-                        >
-                            <i className="ti ti-trash fontSize16 text-danger " />
-                        </button>
-                    </div>
-                    <Card.Body className="d-flex flex-column justify-content-center align-items-start p-4">
-                        {/* Festival Name */}
-                        <h4
-                            className="fw-semibold mb-3 text-truncate fontSize16 fs-md-4 fs-lg-3"
-                            style={{ color: "#1f7494", maxWidth: "100%" }}
-                        >
-                            <GoDotFill className="me-1" size={20} /> {festival?.name}
-                        </h4>
-
-                        {/* Festival Date */}
-                        <div
-                            className="d-flex align-items-center fontSize16 fs-md-5 fs-lg-5 fw-semibold"
-                            style={{ color: "#555" }}
-                        >
-                            <CiCalendarDate
-                                className="me-2"
-                                size={22}
-                                style={{ color: "#1f7494" }}
-                            />
-                            {formatDateDyjs(festival.date, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT_WEEK)}
+                    <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A', lineHeight: 1.35, minWidth: 0 }}>
+                            {festival?.name}
                         </div>
-                    </Card.Body>
-                </Card>
+                        <div className="action-btn" style={{ flexShrink: 0 }}>
+                            <a className="cursor_pointer" onClick={() => editFunction(festival)} title="Edit Holiday">
+                                <i className="ti ti-edit" />
+                            </a>
+                            <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(festival) }} title="Delete Holiday">
+                                <i className="ti ti-trash" />
+                            </a>
+                        </div>
+                    </div>
+
+                    <div className="d-flex align-items-center" style={{ fontSize: '12.5px', fontWeight: 500, color: '#475569', gap: '6px' }}>
+                        <CiCalendarDate size={16} style={{ color: iconColor, flexShrink: 0 }} />
+                        <span>{hDate && hDate.isValid() ? hDate.format(DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT_WEEK) : '—'}</span>
+                    </div>
+                </div>
             </Col>
         );
     };
@@ -261,19 +249,26 @@ export default function ManageEMISchedule() {
             <div className="container-fluid mw-100">
                 <SubNavbar title={"Holidays List"} header={'Holidays List'} />
                 <div className="widget-content searchable-container list">
-                    <div className="card card-body p-2 mb-2">
-                        <div className="row g-3 mb-3">
-                            <div className="col-12 col-md-6 col-lg-8">
-                                <h3 className="text-center text-custom-theam mt-2 fw-semibold">
-                                    Upcoming Holidays – {formatDateDyjs(startDate, DateFormat?.DATE_WEEK_NAME_FORMAT_YEAR)}
-                                </h3>
+                    {/* Clean Single-Row Holiday Toolbar */}
+                    <div className="hrms-card mb-3" style={{ padding: '12px 16px', borderRadius: '14px' }}>
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                <span style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
+                                    Holidays – {formatDateDyjs(startDate, DateFormat?.DATE_WEEK_NAME_FORMAT_YEAR)}
+                                </span>
+                                <span className="badge status_font status-blue">
+                                    {listHoliday?.length || 0} holidays
+                                </span>
                             </div>
-                            <div className="col-12 col-md-6 col-lg-2">
+
+                            <div className="d-flex align-items-center" style={{ gap: '10px' }}>
                                 <DatePicker
-                                    className="custom-datepicker w-100 p-2"
+                                    className="custom-datepicker"
                                     picker="year"
+                                    allowClear={false}
                                     format={DateFormat?.DATE_WEEK_NAME_FORMAT_YEAR}
                                     value={startDate}
+                                    style={{ height: '40px', minHeight: '40px', width: '116px', borderRadius: '10px', backgroundColor: '#FFFFFF' }}
                                     onChange={(date) => {
                                         setStartDate(date);
                                         onChangeApiCalling({
@@ -282,106 +277,102 @@ export default function ManageEMISchedule() {
                                     }}
                                     disabledDate={(current) => current && current.year() > dayjs().year() + 1}
                                 />
-                            </div>
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <Link
-                                    // to="/emi_schedule_list/add_emi_schedule"
+                                <button
+                                    type="button"
                                     id="btn-add-contact"
-                                    className="btn btn-info d-flex align-items-center justify-content-center mt-3 mt-md-0  w-md-auto "
-                                    style={{ height: '40px' }}
+                                    className="btn btn-primary d-inline-flex align-items-center justify-content-center"
+                                    style={{ height: '40px', padding: '0 16px', borderRadius: '10px', fontSize: '12.5px', gap: '6px', whiteSpace: 'nowrap' }}
                                     onClick={() => { setScheduleModel(true); }}
                                 >
-                                    <span className="me-1">
-                                        <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="fw-semibold">Add Holidays</span>
-                                </Link>
+                                    <IoAddCircleOutline size={17} />
+                                    <span>Add Holiday</span>
+                                </button>
                             </div>
                         </div>
                     </div>
 
-                    <div className="card card-body">
-                        <div className="my-2 p-2">
-                            <Row >
-                                {listHoliday?.length > 0 ? listHoliday?.map((festival) => (
-                                    <FestivalCard key={festival.id} festival={festival} />
-                                )) :
-                                    <Col xs={12}>
+                    {isHolidayLoading && (!listHoliday || listHoliday.length === 0) ? (
+                        <TableSkeleton variant="cards" rows={6} withAvatar={false} />
+                    ) : (
+                        <Row className="g-3">
+                            {listHoliday?.length > 0 ? listHoliday?.map((festival) => (
+                                <FestivalCard key={festival.id} festival={festival} />
+                            )) : (
+                                <Col xs={12}>
+                                    <div className="hrms-card p-4">
                                         <NoDataFound />
-                                    </Col>}
-                            </Row>
-                        </div>
-                        <div className=''>
-                            <Pagination per_page={perPage} pageCount={listHoliday?.total_count} onPageChange={onPageChange} page={page} />
-                        </div>
-                    </div>
+                                    </div>
+                                </Col>
+                            )}
+                        </Row>
+                    )}
                 </div>
             </div>
 
-            <div className={`modal custom-modal  ${scheduleModel ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-dialog-centered modal-sm modal-md modal-lg" role="document">
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary " style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{is_edit ? 'Edit' : 'Add'} Holidays</h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeModelFunc() }} />
+            <div className={`modal custom-modal ${scheduleModel ? "fade show d-block" : "d-none"}`}
+                id="holidayModal" tabIndex={-1} role="dialog" aria-labelledby="holidayModalTitle" aria-hidden="true">
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '460px' }}>
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" id="holidayModalTitle" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    {is_edit ? 'Edit Holiday' : 'Add Holiday'}
+                                </h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {is_edit ? 'Update holiday title and calendar date' : 'Create a new company holiday entry'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeModelFunc() }} />
                         </div>
-                        <div className="modal-body">
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
                             <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body p-4">
-                                        <div className='row d-flex gap-3'>
-                                            <div className='col'>
-                                                <div className="mb-2">
-                                                    <label htmlFor="lastname" className="form-label fw-semibold">
-                                                        Name <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <input
-                                                            type="text"
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter name"
-                                                            autoComplete='nope'
-                                                            {...register(AstroInputTypesEnum.NAME, textInputValidation(AstroInputTypesEnum.NAME, 'Enter name'))}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.NAME]?.message}
-                                                    </label>
-                                                </div>
-                                            </div>
+                                <div className="mb-3">
+                                    <label htmlFor="holiday_name" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                        Holiday Name<span className="text-danger ms-1">*</span>
+                                    </label>
+                                    <input
+                                        id="holiday_name"
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="e.g. Holi Festival"
+                                        autoComplete="off"
+                                        style={{ height: '42px', borderRadius: '10px', borderColor: '#E2E8F0', fontSize: '13px' }}
+                                        {...register(AstroInputTypesEnum.NAME, textInputValidation(AstroInputTypesEnum.NAME, 'Enter holiday name'))}
+                                    />
+                                    {errors[AstroInputTypesEnum.NAME]?.message && (
+                                        <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.NAME]?.message}</div>
+                                    )}
+                                </div>
 
-                                            <div className="mb-4">
-                                                <label htmlFor="payment_date" className="form-label fw-semibold">
-                                                    Date<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group">
-                                                    <DatePicker
-                                                        id={AstroInputTypesEnum.DATE}
-                                                        className="paymnet-custom-datepicker w-100"
-                                                        format={'YYYY-MM-DD'}
-                                                        value={holidayDate}
-                                                        onChange={(date) => {
-                                                            setHolidayDate(date); // Store date in state
-                                                        }}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.DATE]?.message}
-                                                </label>
-                                            </div>
-                                        </div>
-                                        <div className="modal-footer justify-content-center">
-                                            <button type="button" className="btn btn-danger" onClick={() => { closeModelFunc() }}>Cancel</button>
-                                            <button type="submit" className="btn btn-primary">Submit</button>
-                                        </div>
-                                    </div>
+                                <div className="mb-3">
+                                    <label htmlFor={AstroInputTypesEnum.DATE} className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                        Holiday Date<span className="text-danger ms-1">*</span>
+                                    </label>
+                                    <DatePicker
+                                        id={AstroInputTypesEnum.DATE}
+                                        className="custom-datepicker w-100"
+                                        format={'YYYY-MM-DD'}
+                                        placeholder="YYYY-MM-DD"
+                                        value={holidayDate}
+                                        style={{ height: '42px', borderRadius: '10px', borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' }}
+                                        onChange={(date) => {
+                                            setHolidayDate(date);
+                                        }}
+                                    />
+                                    {errors[AstroInputTypesEnum.DATE]?.message && (
+                                        <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.DATE]?.message}</div>
+                                    )}
+                                </div>
+
+                                <div className="d-flex justify-content-end align-items-center pt-3 mt-2" style={{ borderTop: '1px solid #EEF2F6', gap: '10px' }}>
+                                    <button type="button" className="btn btn-light" style={{ height: '40px', minWidth: '92px', borderRadius: '10px', fontSize: '13px', fontWeight: 600 }} onClick={() => { closeModelFunc() }}>Cancel</button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '40px', minWidth: '128px', borderRadius: '10px', fontSize: '13px', fontWeight: 600 }}>Save Holiday</button>
                                 </div>
                             </form>
                         </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 scheduleModel && (
                     <div className="modal-backdrop fade show"></div>

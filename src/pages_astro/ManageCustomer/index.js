@@ -7,7 +7,7 @@ import { TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getCustomerListThunk, setLoader, updateCustomerList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getCustomerListThunk, setLoader, updateCustomerList } from '../../Store/slices/MasterSlice';
 import { Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, formatDate, openModel } from '../../config/commonFunction';
@@ -18,6 +18,9 @@ import { IoAddCircleOutline } from 'react-icons/io5';
 import { Controller, useForm } from 'react-hook-form';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
 
 export default function ManageCoustomer() {
 
@@ -25,8 +28,17 @@ export default function ManageCoustomer() {
     const dispatch = useDispatch();
 
     const { register, handleSubmit, setValue, reset, control, watch, formState: { errors } } = useForm();
-    const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
+    const { customerList: { data: customerList }, departnmentList: departnmentState, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
+    const isTableLoading = (loadingByKey?.customerList || 0) > 0;
     const { customModel } = useSelector((state) => state.masterslice);
+    const departmentList = Array.isArray(departnmentState?.data) ? departnmentState.data : [];
+    const departmentMap = React.useMemo(() => {
+        const map = {};
+        departmentList.forEach((d) => {
+            if (d?.id !== undefined) map[String(d.id)] = d?.dept_name;
+        });
+        return map;
+    }, [departmentList]);
     const [selectedUser, setSelectedUser] = useState()
     const [filters, setFilters] = useState({ global: { value: '' } });
     const [employeeStatus, setEmployeeStatus] = useState(EMPLOYEE_STATUS[0]);
@@ -34,8 +46,13 @@ export default function ManageCoustomer() {
 
     const [globalFilterValue, setGlobalFilterValue] = useState('');
     const debounce = useDebounce(globalFilterValue, SEARCH_DELAY);
+    const [perPage, setPerPage] = useState(15);
+    const [first, setFirst] = useState(0);
 
-    const [internFilter, setInternFilter] = useState("permanent");
+    const [internFilter, setInternFilter] = useState("all");
+    const [deptFilter, setDeptFilter] = useState("all");
+
+    const getDeptName = (item) => item?.dept_name || departmentMap[String(item?.department)] || '-';
 
     const filteredCustomerList = (customerList || []).filter(item => {
         // 1. Strict Status Filter (0 = Active, 1 = Inactive)
@@ -46,11 +63,48 @@ export default function ManageCoustomer() {
             }
         }
 
-        // 2. Intern Filter (Permanent vs Intern)
-        if (internFilter === "intern") return item.is_intern == "1" || item.is_intern === true;
-        if (internFilter === "permanent") return item.is_intern == "0" || item.is_intern === false || !item.is_intern;
+        // 2. Intern Filter (All Types / Permanent / Intern)
+        if (internFilter === "intern" && !(item.is_intern == "1" || item.is_intern === true)) return false;
+        if (internFilter === "permanent" && !(item.is_intern == "0" || item.is_intern === false || !item.is_intern)) return false;
+
+        // 3. Department Filter
+        if (deptFilter !== "all" && getDeptName(item) !== deptFilter) return false;
+
         return true;
     });
+
+    const deptOptions = Array.from(
+        new Set(
+            [
+                ...departmentList.map((d) => d?.dept_name),
+                ...(customerList || []).map((item) => getDeptName(item)),
+            ].filter((name) => name && name !== '-')
+        )
+    );
+
+    const handleExportCsv = () => {
+        const headers = ['Employee ID', 'Name', 'Email', 'Mobile', 'Department', 'Type', 'Monthly Salary', 'Status'];
+        const rows = filteredCustomerList.map((r) => [
+            r?.employee_id || '',
+            r?.name || '',
+            r?.email || '',
+            r?.phone_number || '',
+            getDeptName(r),
+            r?.is_intern == '1' ? 'Intern' : 'Permanent',
+            r?.salary_monthly || '',
+            r?.emp_leave_company == '0' ? 'Active' : 'Inactive',
+        ]);
+        const csv = [headers, ...rows]
+            .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+            .join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `employees-${dayjs().format('YYYY-MM-DD')}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+    };
 
     const fetchData = async () => {
         const request = {
@@ -63,10 +117,12 @@ export default function ManageCoustomer() {
     };
 
     useEffect(() => {
-        // if (customerList?.length === 0) {
-        fetchData();
-        // }
-    }, [debounce]);
+        const last = lastFetched?.customerList || 0;
+        const isStale = !customerList || customerList.length === 0 || Date.now() - last > STALE_MS;
+        if (isStale) {
+            fetchData();
+        }
+    }, []);
 
     const handleDelete = async (is_true) => {
         if (!is_true) return;
@@ -186,189 +242,350 @@ export default function ManageCoustomer() {
 
                 <div className="widget-content searchable-container list">
 
-                    <div className="card card-body p-3 mb-2">
-                        <div className="row">
+                    <ExecutiveFilterBar
+                        searchValue={globalFilterValue}
+                        onSearchChange={onGlobalFilterChange}
+                        onSearchClear={() => onGlobalFilterChange({ target: { value: '' } })}
+                        searchPlaceholder="Search by name, ID, email or phone..."
+                        actions={
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={handleExportCsv}
+                                    className="btn d-inline-flex align-items-center justify-content-center"
+                                    style={{
+                                        height: '40px',
+                                        padding: '0 14px',
+                                        borderRadius: '10px',
+                                        border: '1px solid #1F7494',
+                                        backgroundColor: '#EAF4F8',
+                                        color: '#1F7494',
+                                        fontSize: '12.5px',
+                                        fontWeight: 600,
+                                        whiteSpace: 'nowrap',
+                                        gap: '6px',
+                                    }}
+                                >
+                                    <i className="ti ti-download" style={{ fontSize: '15px' }} />
+                                    <span>Export</span>
+                                </button>
 
-                            <div className="col-12 col-md-6 col-lg-3 mb-3 mb-md-0">
-                                <div className="position-relative">
-                                    <input
-                                        type="text"
-                                        className="form-control product-search ps-5"
-                                        id="input-search"
-                                        placeholder="Search Employee..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
-                                </div>
-                            </div>
+                                <Link
+                                    to="/user_list/add_user"
+                                    id="btn-add-contact"
+                                    className="btn btn-primary d-inline-flex align-items-center justify-content-center text-decoration-none"
+                                    style={{ height: '40px', padding: '0 14px', fontSize: '12.5px', whiteSpace: 'nowrap', gap: '6px' }}
+                                >
+                                    <IoAddCircleOutline style={{ fontSize: '1.15rem' }} />
+                                    <span>Add Employee</span>
+                                </Link>
+                            </>
+                        }
+                        filters={
+                            <>
+                                <SegmentedControl
+                                    ariaLabel="Employee type filter"
+                                    options={[
+                                        { key: 'all', label: 'All Types' },
+                                        { key: 'permanent', label: 'Permanent' },
+                                        { key: 'intern', label: 'Intern' },
+                                    ]}
+                                    value={internFilter}
+                                    onChange={(opt) => setInternFilter(opt.key)}
+                                />
 
-                            <div className="col-12 col-md-6 col-lg-3 mb-3 mb-md-0 mb-2">
-                            </div>
-
-                            {/* Intern Filter Dropdown */}
-                            <div className="col-12 col-md-6 col-lg-2 mb-3 mb-md-0">
-                                <div className="btn-group w-100">
+                                <div className="btn-group">
                                     <button
                                         type="button"
-                                        className="btn btn-info dropdown-toggle w-100"
+                                        className="btn btn-info dropdown-toggle d-inline-flex align-items-center"
                                         data-bs-toggle="dropdown"
                                         aria-haspopup="true"
                                         aria-expanded="false"
-                                        style={{ height: '40px' }}
+                                        style={{ height: '40px', minHeight: '40px', gap: '4px', whiteSpace: 'nowrap', fontSize: '12.5px', padding: '0 12px', borderRadius: '10px' }}
                                     >
-                                        {internFilter === "all" ? "All Types" : internFilter === "intern" ? "Intern" : "Permanent"}
+                                        <span style={{ color: '#64748B', fontWeight: 500 }}>Department: </span>
+                                        <span style={{ color: '#0F172A', fontWeight: 600 }}>
+                                            {deptFilter === "all" ? "All Depts" : deptFilter}
+                                        </span>
                                     </button>
-                                    <ul className="dropdown-menu w-100 border">
+                                    <ul className="dropdown-menu border" style={{ maxHeight: '260px', overflowY: 'auto' }}>
                                         <li>
-                                            <a className="dropdown-item cursor_pointer text-black-50" onClick={() => setInternFilter("all")}>All Types</a>
+                                            <a className={`dropdown-item cursor_pointer ${deptFilter === 'all' ? 'active' : ''}`} onClick={() => setDeptFilter("all")}>All Depts</a>
                                         </li>
-                                        <li>
-                                            <a className="dropdown-item cursor_pointer text-black-50" onClick={() => setInternFilter("permanent")}>Permanent</a>
-                                        </li>
-                                        <li>
-                                            <a className="dropdown-item cursor_pointer text-black-50" onClick={() => setInternFilter("intern")}>Intern</a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-
-                            {/* Status Dropdown */}
-                            <div className="col-12 col-md-6 col-lg-2 mb-3 mb-md-0">
-                                <div className="btn-group w-100">
-                                    <button
-                                        type="button"
-                                        className="btn btn-info dropdown-toggle w-100"
-                                        data-bs-toggle="dropdown"
-                                        aria-haspopup="true"
-                                        aria-expanded="false"
-                                        style={{ height: '40px' }}
-                                    >
-                                        {employeeStatus?.value || 'Select Status'}
-                                    </button>
-                                    <ul className="dropdown-menu w-100 border">
-                                        {EMPLOYEE_STATUS?.map((option) => (
-                                            <li key={option.key}>
-                                                <a
-                                                    className="dropdown-item cursor_pointer text-black-50"
-                                                    onClick={() => {
-                                                        onChangeApiCalling(option)
-                                                        setEmployeeStatus(option)
-                                                    }}
-                                                >
-                                                    {option?.value}
+                                        {deptOptions.map((deptName) => (
+                                            <li key={deptName}>
+                                                <a className={`dropdown-item cursor_pointer ${deptFilter === deptName ? 'active' : ''}`} onClick={() => setDeptFilter(deptName)}>
+                                                    {deptName}
                                                 </a>
                                             </li>
                                         ))}
                                     </ul>
                                 </div>
-                            </div>
 
-                            {/* Add Employee Button */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <div className="d-flex justify-content-end">
-                                    <Link
-                                        to="/user_list/add_user"
-                                        id="btn-add-contact"
-                                        className="btn btn-info d-flex align-items-center justify-content-center w-100 w-md-auto"
-                                        style={{ height: '40px' }}
-                                    >
-                                        <span className="me-1">
-                                            <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
-                                        </span>
-                                        <span className="fw-semibold">Add Employee</span>
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
+                                <StatusFilterPill
+                                    options={EMPLOYEE_STATUS}
+                                    selected={employeeStatus}
+                                    onSelect={(option) => {
+                                        onChangeApiCalling(option);
+                                        setEmployeeStatus(option);
+                                    }}
+                                />
+                            </>
+                        }
+                        chips={[
+                            {
+                                key: 'status',
+                                label: employeeStatus?.value || 'Active',
+                                tone: employeeStatus?.key === '1' ? 'red' : 'green',
+                                dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
+                            },
+                            ...(internFilter !== 'all'
+                                ? [{
+                                    key: 'type',
+                                    label: internFilter === 'intern' ? 'Intern' : 'Permanent',
+                                    tone: 'teal',
+                                    onRemove: () => setInternFilter('all'),
+                                }]
+                                : []),
+                            ...(deptFilter !== 'all'
+                                ? [{
+                                    key: 'dept',
+                                    label: deptFilter,
+                                    tone: 'neutral',
+                                    onRemove: () => setDeptFilter('all'),
+                                }]
+                                : []),
+                        ]}
+                        activeFilterCount={(internFilter !== 'all' ? 1 : 0) + (deptFilter !== 'all' ? 1 : 0) + (employeeStatus?.key === '1' ? 1 : 0)}
+                        onClearAll={() => {
+                            setInternFilter('all');
+                            setDeptFilter('all');
+                            setEmployeeStatus(EMPLOYEE_STATUS[0]);
+                            onChangeApiCalling(EMPLOYEE_STATUS[0]);
+                        }}
+                    />
 
+                    {/* Mobile Card View (Figma 06m — 390×844) */}
+                    <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                        {isTableLoading && (!filteredCustomerList || filteredCustomerList.length === 0) ? (
+                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                        ) : filteredCustomerList?.length > 0 ? (
+                            filteredCustomerList.map((rowData, idx) => {
+                                const nameStr = rowData?.name || '-';
+                                const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                const isIntern = rowData?.is_intern == "1";
+                                const isInactive = rowData?.emp_leave_company != "0";
+                                return (
+                                    <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '16px' }}>
+                                        <div className="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                            <div className="d-flex align-items-center" style={{ gap: '10px', minWidth: 0 }}>
+                                                <span
+                                                    className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                                                    style={{
+                                                        width: '38px',
+                                                        height: '38px',
+                                                        backgroundColor: isIntern ? '#FFFBEB' : '#EAF4F8',
+                                                        color: isIntern ? '#D97706' : '#1F7494',
+                                                        fontSize: '12.5px',
+                                                        fontWeight: 600,
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {initials}
+                                                </span>
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div className="text-truncate" style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                        {nameStr}
+                                                    </div>
+                                                    <div className="text-truncate" style={{ fontSize: '12px', fontWeight: 500, color: '#64748B' }}>
+                                                        {rowData?.email || '-'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <span
+                                                className={`badge status_font cursor_pointer ${isInactive ? STATUS_COLORS.DANGER : STATUS_COLORS.SUCCESS}`}
+                                                onClick={() => openLeaveModelFunc(rowData)}
+                                            >
+                                                <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: isInactive ? '#DC2626' : '#059669', display: 'inline-block' }} />
+                                                {isInactive ? 'Inactive' : 'Active'}
+                                            </span>
+                                        </div>
+
+                                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 mb-3" style={{ borderTop: '1px solid #F1F5F9', fontSize: '12.5px', color: '#475569' }}>
+                                            <span>
+                                                <strong style={{ color: '#0F172A' }}>{rowData?.employee_id || '-'}</strong> · {getDeptName(rowData)}
+                                                {rowData?.salary_monthly ? ` · ₹${Number(rowData.salary_monthly).toLocaleString('en-IN')}/mo` : ''}
+                                            </span>
+                                            <span className={`badge status_font ${isIntern ? STATUS_COLORS.WARNING : STATUS_COLORS.BLUE}`}>
+                                                {isIntern ? 'Intern' : 'Permanent'}
+                                            </span>
+                                        </div>
+
+                                        <div className="d-flex align-items-center" style={{ gap: '8px' }}>
+                                            <Link
+                                                to="/user_list/user_details"
+                                                state={rowData}
+                                                className="btn btn-light flex-grow-1 d-inline-flex align-items-center justify-content-center"
+                                                style={{ height: '36px', minHeight: '36px', fontSize: '12.5px', gap: '6px' }}
+                                            >
+                                                <i className="ti ti-eye" /> View
+                                            </Link>
+                                            <button
+                                                type="button"
+                                                className="btn flex-grow-1 d-inline-flex align-items-center justify-content-center"
+                                                onClick={() => navigat('/user_list/edit_user', { state: rowData })}
+                                                style={{ height: '36px', backgroundColor: '#EAF4F8', color: '#1F7494', border: 'none', borderRadius: '10px', fontSize: '12.5px', fontWeight: 600, gap: '6px' }}
+                                            >
+                                                <i className="ti ti-edit" /> Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn d-inline-flex align-items-center justify-content-center"
+                                                onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData); }}
+                                                aria-label="Delete"
+                                                style={{ width: '36px', height: '36px', padding: 0, backgroundColor: '#FEF2F2', color: '#DC2626', border: 'none', borderRadius: '10px' }}
+                                            >
+                                                <i className="ti ti-trash" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>
+                                No Employee found.
+                            </div>
+                        )}
                     </div>
 
-                    <div className="card card-body">
+                    {/* Desktop DataTable (Figma 06 — exact EMPLOYEE stacked avatar + View/Edit/Delete order) */}
+                    <div className="d-none d-md-block">
+                        {isTableLoading && (!filteredCustomerList || filteredCustomerList.length === 0) ? (
+                            <TableSkeleton variant="table" rows={6} columns={7} withAvatar />
+                        ) : (
+                        <div className="card p-0 overflow-hidden">
                         <div className="table-responsive">
                             <DataTable
                                 value={filteredCustomerList}
                                 paginator
-                                rows={15}
+                                first={first}
+                                rows={perPage}
+                                onPage={(e) => setFirst(e.first)}
                                 globalFilter={globalFilterValue}
                                 globalFilterFields={['name', 'employee_id', 'phone_number', 'email']}
-                                rowsPerPageOptions={
-                                    filteredCustomerList?.length > 50
-                                        ? [20, 30, 50, filteredCustomerList?.length]
-                                        : [20, 30, 40]
+                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} employees'
+                                paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                                paginatorLeft={
+                                    <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                        <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                        <div style={{ width: '76px' }}>
+                                            <ThemeSelect
+                                                value={String(perPage)}
+                                                onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }}
+                                                style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+                                            >
+                                                <option value="10">10</option>
+                                                <option value="15">15</option>
+                                                <option value="50">50</option>
+                                                <option value="100">100</option>
+                                            </ThemeSelect>
+                                        </div>
+                                    </div>
                                 }
-                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} entries'
-                                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                                // loading={loading}
-                                // sortField={sortField}
-                                // sortOrder={sortOrder}
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block' }}>No Customer found.</span>}
+                                emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>No Employee found.</span>}
                             >
                                 <Column
-                                    field="id"
-                                    header="Id"
-                                    style={{ minWidth: '4rem' }}
-                                    body={(rowData, options) => options.rowIndex + 1}
-                                    sortable
-                                    showFilterMenu={true}
-                                />
-
-                                <Column field="employee_id" header="Employee Id" style={{ minWidth: '8rem', whiteSpace: 'nowrap' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData.employee_id || '-'}</span>
-                                )} />
-
-                                <Column field="phone_number" header="Mobile No" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData.phone_number || '-'}</span>
-                                )} />
-
-                                <Column
                                     field="name"
-                                    header="Name"
-                                    style={{ minWidth: '10rem', whiteSpace: 'nowrap', textTransform: 'capitalize' }}
-                                    body={(rowData) => <span className='me-2'>{rowData.name || '-'}</span>}
+                                    header="Employee"
+                                    sortable
+                                    style={{ minWidth: '16rem' }}
+                                    body={(rowData) => {
+                                        const nameStr = rowData?.name || '-';
+                                        const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                        const isIntern = rowData?.is_intern == "1";
+                                        return (
+                                            <div className="d-flex align-items-center" style={{ gap: '12px' }}>
+                                                <span
+                                                    className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                                                    style={{
+                                                        width: '36px',
+                                                        height: '36px',
+                                                        backgroundColor: isIntern ? '#FFFBEB' : '#EAF4F8',
+                                                        color: isIntern ? '#D97706' : '#1F7494',
+                                                        fontSize: '12px',
+                                                        fontWeight: 600,
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {initials}
+                                                </span>
+                                                <div style={{ lineHeight: 1.3 }}>
+                                                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                        {nameStr}
+                                                    </div>
+                                                    <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748B' }}>
+                                                        {rowData?.email || '-'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    }}
                                 />
 
-                                <Column field="email" header="Email" style={{ minWidth: '12rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData.email || '-'}</span>
+                                <Column field="employee_id" header="Emp ID" sortable style={{ minWidth: '8.5rem', whiteSpace: 'nowrap' }} body={(rowData) => (
+                                    <span style={{ fontWeight: 500, color: '#0F172A' }}>{rowData.employee_id || '-'}</span>
                                 )} />
 
-                                <Column field="is_intern" header="Type" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className={`badge status_font text-light fw-semibold px-3 rounded-4 py-2 me-2 ${rowData?.is_intern == "1" ? STATUS_COLORS.WARNING : STATUS_COLORS.SUCCESS}`}>
-                                        {rowData?.is_intern == "1" ? "Int." : "Perm."}
+                                <Column field="dept_name" header="Department" style={{ minWidth: '8.5rem', whiteSpace: 'nowrap' }} body={(rowData) => (
+                                    <span style={{ color: '#334155' }}>{getDeptName(rowData)}</span>
+                                )} />
+
+                                <Column field="is_intern" header="Type" style={{ minWidth: '7.5rem' }} body={(rowData) => (
+                                    <span className={`badge status_font fw-semibold px-3 rounded-pill ${rowData?.is_intern == "1" ? STATUS_COLORS.WARNING : STATUS_COLORS.BLUE}`}>
+                                        {rowData?.is_intern == "1" ? "Intern" : "Permanent"}
                                     </span>
                                 )} />
 
-                                <Column field="emp_leave_company" data-pc-section="root" sortable header="Status" style={{ minWidth: '6rem' }} body={(rowData) => (
+                                <Column field="salary_monthly" header="Monthly Salary" sortable style={{ minWidth: '8.5rem', whiteSpace: 'nowrap' }} body={(rowData) => (
+                                    <span style={{ fontWeight: 500, color: '#0F172A' }}>
+                                        {rowData?.salary_monthly ? `₹${Number(rowData.salary_monthly).toLocaleString('en-IN')}` : '-'}
+                                    </span>
+                                )} />
+
+                                <Column field="emp_leave_company" data-pc-section="root" sortable header="Status" style={{ minWidth: '7rem' }} body={(rowData) => (
                                     <>
                                         {rowData?.emp_leave_company == "0" ? (
-                                            <span className={`p-tag p-component cursor_pointer badge status_font text-light fw-semibold px-3 rounded-4 py-2 me-2  ${STATUS_COLORS.SUCCESS}`} data-pc-name="tag" data-pc-section="root" onClick={() => { openLeaveModelFunc(rowData) }} >
+                                            <span className={`p-tag p-component cursor_pointer badge status_font fw-semibold px-3 rounded-pill ${STATUS_COLORS.SUCCESS}`} data-pc-name="tag" data-pc-section="root" onClick={() => { openLeaveModelFunc(rowData) }} >
+                                                <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: '#059669', display: 'inline-block' }} />
                                                 <span className="p-tag-value" data-pc-section="value">Active</span>
                                             </span>
                                         ) : (
-                                            // onClick={() => { handleSta   tus(rowData?.id, "0") }}
-                                            <span className={`p-tag p-component badge status_font text-light fw-semibold px-3 rounded-4 py-2 me-2 cursor_pointer ${STATUS_COLORS.DANGER}`} data-pc-name="tag" data-pc-section="root" onClick={() => { openLeaveModelFunc(rowData) }}  >
+                                            <span className={`p-tag p-component badge status_font fw-semibold px-3 rounded-pill cursor_pointer ${STATUS_COLORS.DANGER}`} data-pc-name="tag" data-pc-section="root" onClick={() => { openLeaveModelFunc(rowData) }}  >
+                                                <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: '#DC2626', display: 'inline-block' }} />
                                                 <span className="p-tag-value" data-pc-section="value">Inactive</span>
                                             </span>
                                         )}
                                     </>
                                 )} />
 
-                                <Column field="statuss" header="Action" style={{ minWidth: '10rem' }} body={(rowData) => (
+                                <Column field="statuss" header="Actions" style={{ minWidth: '8.5rem' }} body={(rowData) => (
                                     <div className="action-btn">
-                                        <a className="text-custom-theam edit cursor_pointer cursor_pointer" onClick={() => navigat(`/user_list/edit_user`, { state: rowData })} >
-                                            <i class="ti ti-edit fs-7"></i>
-                                        </a>
-                                        <Link to={'/user_list/user_details'} state={rowData} className="text-custom-theam edit cursor_pointer">
-                                            <i className="ti ti-eye fs-7 ms-2" />
+                                        <Link to={'/user_list/user_details'} state={rowData} title="View">
+                                            <i className="ti ti-eye" />
                                         </Link>
-                                        <a className="text-dark delete ms-2 cursor_pointer cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData) }}>
-                                            <i className="ti ti-trash fs-7 text-danger" />
+                                        <a className="cursor_pointer" onClick={() => navigat(`/user_list/edit_user`, { state: rowData })} title="Edit">
+                                            <i className="ti ti-edit" />
+                                        </a>
+                                        <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData) }} title="Delete">
+                                            <i className="ti ti-trash" />
                                         </a>
                                     </div>
                                 )} />
 
                             </DataTable>
                         </div>
+                        </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -378,75 +595,77 @@ export default function ManageCoustomer() {
             <div className={`modal custom-modal  ${addEmployeeLeaveModal ? "fade show d-block " : "d-none"}`}
                 id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
                 <div className="modal-dialog modal-md modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{watch(AstroInputTypesEnum.EMPLOYEE_LEAVE) ? 'Leave Employee Details' : "Rejoin Employee"} </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeLeaveModelFunc() }} />
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h5 className="modal-title mb-1" style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF' }}>
+                                    {watch(AstroInputTypesEnum.EMPLOYEE_LEAVE) ? 'Mark Employee Inactive' : 'Rejoin Employee'}
+                                </h5>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {watch(AstroInputTypesEnum.EMPLOYEE_LEAVE) ? 'Record last working date and reason for leaving' : 'Set rejoin date to reactivate this employee account'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeLeaveModelFunc(); }} />
                         </div>
 
-                        <div className="modal-body">
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
                             <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body p-2">
-                                        <div className="row g-3">
-
-                                            <input type="hidden" value="some_default_value" {...register(AstroInputTypesEnum.ID)} />
-
-                                            <div className="">
-                                                <div className="col-12 ">
-                                                    <label htmlFor="dob1" className="form-label fw-semibold">
-                                                        Date <span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <Controller
-                                                        name={AstroInputTypesEnum.DATE}
-                                                        control={control}
-                                                        rules={{ required: "Date is required" }}
-                                                        render={({ field }) => (
-                                                            <DatePicker
-                                                                id={AstroInputTypesEnum.DATE}
-                                                                picker="date"
-                                                                className="form-control custom-datepicker w-100"
-                                                                format={DateFormat?.DATE_FORMAT}
-                                                                value={field.value ? dayjs(field.value, DateFormat?.DATE_FORMAT) : null}
-                                                                onChange={(date) => field.onChange(date ? dayjs(date).format(DateFormat?.DATE_FORMAT) : null)}
-                                                            />
-                                                        )}
-                                                    />
-                                                    {errors.dob1 && (
-                                                        <small className="text-danger">{errors.dob1.message}</small>
-                                                    )}
-                                                </div>
-                                            </div>
-
-                                            {
-                                                watch(AstroInputTypesEnum.EMPLOYEE_LEAVE) &&
-                                                <div className="">
-                                                    <label htmlFor="leave_reason" className="form-label fw-semibold">
-                                                        Reason<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <textarea
-                                                            className="form-control ps-2"
-                                                            rows={3}
-                                                            placeholder="Enter reason for leave"
-                                                            {...register(AstroInputTypesEnum.REASON, {
-                                                                required: "Enter reason for leave",
-                                                            })}
-                                                        ></textarea>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.REASON]?.message}
-                                                    </label>
-                                                </div>
-                                            }
-
-                                            <div className="modal-footer justify-content-center">
-                                                <button type="button" className="btn btn-danger" onClick={() => { closeLeaveModelFunc() }}>Cancel</button>
-                                                <button type="submit" className="btn btn-primary">Submit</button>
-                                            </div>
-
-                                        </div>
+                                <input type="hidden" value="some_default_value" {...register(AstroInputTypesEnum.ID)} />
+                                <div className="d-flex flex-column" style={{ gap: '16px' }}>
+                                    <div>
+                                        <label htmlFor="dob1" className="form-label">
+                                            Date <span style={{ color: '#DC2626' }}>*</span>
+                                        </label>
+                                        <Controller
+                                            name={AstroInputTypesEnum.DATE}
+                                            control={control}
+                                            rules={{ required: 'Date is required' }}
+                                            render={({ field }) => (
+                                                <DatePicker
+                                                    id={AstroInputTypesEnum.DATE}
+                                                    picker="date"
+                                                    className="form-control custom-datepicker w-100"
+                                                    format={DateFormat?.DATE_FORMAT}
+                                                    value={field.value ? dayjs(field.value, DateFormat?.DATE_FORMAT) : null}
+                                                    onChange={(date) => field.onChange(date ? dayjs(date).format(DateFormat?.DATE_FORMAT) : null)}
+                                                />
+                                            )}
+                                        />
+                                        {errors.dob1 && (
+                                            <small className="text-danger">{errors.dob1.message}</small>
+                                        )}
                                     </div>
+
+                                    {watch(AstroInputTypesEnum.EMPLOYEE_LEAVE) && (
+                                        <div>
+                                            <label htmlFor="leave_reason" className="form-label">
+                                                Reason <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <textarea
+                                                id="leave_reason"
+                                                className="form-control"
+                                                rows={3}
+                                                placeholder="Enter reason for leaving"
+                                                {...register(AstroInputTypesEnum.REASON, {
+                                                    required: 'Enter reason for leave',
+                                                })}
+                                            />
+                                            {errors[AstroInputTypesEnum.REASON]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>
+                                                    {errors[AstroInputTypesEnum.REASON]?.message}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="d-flex justify-content-end gap-2 mt-4">
+                                    <button type="button" className="btn btn-light" style={{ height: '42px', padding: '0 20px' }} onClick={() => { closeLeaveModelFunc(); }}>
+                                        Cancel
+                                    </button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '42px', padding: '0 22px' }}>
+                                        Submit
+                                    </button>
                                 </div>
                             </form>
                         </div>

@@ -2,18 +2,13 @@
 
 import Constatnt, { Codes } from "./constant";
 import CryptoJS from 'crypto-js';
-import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 import React, { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { getCountryListApiCall, setModalStatus } from "../Store/slices/MasterSlice";
-import ExcelJS from 'exceljs';
 import moment from 'moment';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { data } from "jquery";
 import { ALL_DOCUMENT_STATUS_LIST, ALL_STATUS, ALL_LOAN_TYPE_LIST, allowedTypes, AstroInputTypesEnum, InputRegex, InputTypesEnum, PAYMENT_STATUS } from "./commonVariable";
 import { Language, TOAST_ERROR } from "./common";
 import { updateToken } from "../utils/api.services";
@@ -233,8 +228,9 @@ export const ExportToCSV = (data, fileName) => {
     }
 };
 
-export const ExportToExcel = (data, fileName) => {
+export const ExportToExcel = async (data, fileName) => {
     try {
+        const ExcelJS = (await import('exceljs')).default;
         const columns = Object.keys(data[0])?.map(item => item?.replace('_', ' ')?.toUpperCase());
         const columns1 = Object.keys(data[0]);
 
@@ -250,22 +246,23 @@ export const ExportToExcel = (data, fileName) => {
             });
             ws.addRow(row);
         });
-        wb.xlsx.writeBuffer().then(buffer => {
-            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-            const link = document.createElement('a');
-            link.href = window.URL.createObjectURL(blob);
-            link.setAttribute('download', `${fileName}.xlsx`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        });
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const link = document.createElement('a');
+        link.href = window.URL.createObjectURL(blob);
+        link.setAttribute('download', `${fileName}.xlsx`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     } catch (error) {
         TOAST_ERROR(error);
     }
 };
 
-export const ExportToPdf = (data, fileName, header) => {
+export const ExportToPdf = async (data, fileName, header) => {
     try {
+        const { default: jsPDF } = await import('jspdf');
+        await import('jspdf-autotable');
         const doc = new jsPDF();
         doc.setFontSize(18);
         doc.text(header, 14, 10);

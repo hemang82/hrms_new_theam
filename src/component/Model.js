@@ -1,15 +1,13 @@
-import React, { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { PUBLIC_URL } from '../config/constant'
+import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { closeModel } from '../config/commonFunction';
 import { ModelName } from '../config/commonVariable';
 
-const Model = ({ children, title }) => {
-    const navigate = useNavigate();
-    const location = useLocation();
-    const dispatch = useDispatch()
+const Model = ({ children, title, subtitle }) => {
+    const dispatch = useDispatch();
     const { customModel: { isOpen, modalType } } = useSelector((state) => state.masterslice);
+    const isBareConfirm = ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType;
+    const isSalaryModal = ModelName.EDIT_SALARY_MODEL === modalType;
 
     return (
         <div>
@@ -19,61 +17,62 @@ const Model = ({ children, title }) => {
                 tabIndex={-1}
                 aria-labelledby="exampleModalLabel"
                 aria-hidden="true"
+                style={isOpen ? { padding: '16px' } : undefined}
             >
                 <form style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-                    <div 
-                        className={ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType ? "modal-dialog modal-md modal-dialog-centered" : ModelName.EDIT_SALARY_MODEL === modalType ? "modal-dialog modal-dialog-centered" : "modal-dialog modal-lg modal-dialog-centered"}
-                        style={ModelName.EDIT_SALARY_MODEL === modalType ? { width: '500px', maxWidth: '95vw', margin: 'auto' } : {}}
+                    <div
+                        className={
+                            isBareConfirm
+                                ? 'modal-dialog modal-dialog-centered'
+                                : isSalaryModal
+                                ? 'modal-dialog modal-dialog-centered'
+                                : 'modal-dialog modal-lg modal-dialog-centered'
+                        }
+                        style={
+                            isBareConfirm
+                                ? { width: '460px', maxWidth: '94vw', margin: 'auto' }
+                                : isSalaryModal
+                                ? { width: '500px', maxWidth: '94vw', margin: 'auto' }
+                                : { maxWidth: '94vw' }
+                        }
                     >
-                        <div className={ModelName.DELETE_MODEL === modalType || ModelName.LOGOUT_MODEL === modalType ? "modal-content modal-filled" : "modal-content shadow"}>
-
-                            {/* {
-                                ModelName.DELETE_MODEL !== modalType && (<> */}
-                            <div className={`modal-header d-flex align-items-center ${ModelName.EDIT_SALARY_MODEL === modalType ? 'border-bottom' : ''}`}>
-                                <h4 className="modal-title text-custom-theam fw-bold" id="myLargeModalLabel">
-                                    {title}
-                                </h4>
-                                <button
-                                    type="button"
-                                    className="btn-close"
-                                    data-bs-dismiss="modal"
-                                    aria-label="Close"
-                                    onClick={() => { closeModel(dispatch) }}
-                                />
-                            </div>
-                            {/* </>)
-                            } */}
-
-                            <div className="modal-body">
+                        <div className="modal-content hrms-modal-flex border-0" style={{ borderRadius: '16px' }}>
+                            {!isBareConfirm && (
+                                <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                                    <div>
+                                        <h5
+                                            className="modal-title mb-0"
+                                            id="myLargeModalLabel"
+                                            style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF' }}
+                                        >
+                                            {title}
+                                        </h5>
+                                        {(subtitle || isSalaryModal) && (
+                                            <p className="mb-0 mt-1" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                                {subtitle || 'Update monthly salary amount and effective increment date'}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn-close btn-close-white mt-1"
+                                        data-bs-dismiss="modal"
+                                        aria-label="Close"
+                                        onClick={() => closeModel(dispatch)}
+                                    />
+                                </div>
+                            )}
+                            <div className={isBareConfirm ? 'p-0' : 'modal-body'} style={!isBareConfirm ? { padding: '20px 22px' } : undefined}>
                                 {children}
                             </div>
-
-                            {/* Uncomment this section if you want to use buttons */}
-                            {/* 
-                <div className="modal-footer border-0">
-                  <button
-                    type="button"
-                    className="btn btn-secondary modal-btn font_14"
-                    onClick={() => navigate('/delete_account_verify')}
-                  >
-                    Continue
-                  </button>
-                  <button
-                    className="btn text-darkgray font_14 font_500 mx-auto"
-                    onClick={() => setModel(false)}
-                  >
-                    Cancel
-                  </button>
-                </div> 
-                */}
                         </div>
                     </div>
                 </form>
             </div>
 
-            {isOpen && <div className="modal-backdrop fade show"></div>}
+            {isOpen && <div className="modal-backdrop fade show" />}
         </div>
     );
 };
 
-export default Model
+export default Model;

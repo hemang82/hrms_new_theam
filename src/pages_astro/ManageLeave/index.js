@@ -1,21 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $ from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, approvedRejectLeaves, addEmployeeLeaves } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_FAILED, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getCustomerListThunk, setLoader, updateLoanList, getlistLeavesThunk, updateLeaveList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getCustomerListThunk, setLoader, getlistLeavesThunk, updateLeaveList } from '../../Store/slices/MasterSlice';
 import Constatnt, { AwsFolder, Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, formatDate, formatDateDyjs, formatIndianPrice, getFileNameFromUrl, getLoanStatusObject, getLocalStorageItem, openModel, QuillContentRowWise, selectOption, selectOptionCustomer, truncateWords } from '../../config/commonFunction';
@@ -24,13 +19,15 @@ import { DeleteComponent } from '../CommonPages/CommonComponent';
 import Pagination from '../../component/Pagination';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, InputRegex, LEAVE_TYPE_LIST, PAYMENT_STATUS, STATUS_COLORS } from '../../config/commonVariable';
 import { RiUserReceivedLine } from 'react-icons/ri';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import 'dayjs/locale/en'; // or your locale
 import { IoAddCircleOutline } from 'react-icons/io5';
-import { uploadImageOnAWS } from '../../utils/aws.service';
 import { PATHS } from '../../Router/PATHS';
 import { BsQuestionOctagon } from 'react-icons/bs';
 import { LazyLoadImage } from 'react-lazy-load-image-component';
@@ -48,9 +45,11 @@ export default function ManageCoustomer() {
     const [checked, setChecked] = useState('');
     const [is_load, setis_load] = useState(false);
 
-    const { leaveList: { data: leaves } } = useSelector((state) => state.masterslice);
-    const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
+    const { leaveList: { data: leaves }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
+    const { customerList: { data: customerList } } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
+    const isLeaveLoading = (loadingByKey?.leaveList || 0) > 0;
+    const [first, setFirst] = useState(0);
 
     const { register, handleSubmit, setValue, clearErrors, reset, watch, trigger, control, formState: { errors } } = useForm();
 
@@ -118,7 +117,7 @@ export default function ManageCoustomer() {
 
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
     const [page, setPage] = useState(1);
 
     const [isCustom, setIsCustom] = useState(false);
@@ -132,14 +131,15 @@ export default function ManageCoustomer() {
     const [employeeStatus, setEmployeeStatus] = useState(EMPLOYEE_STATUS[0]);
 
     useEffect(() => {
-        const request = {
-            emp_leave_company: EMPLOYEE_STATUS[0]?.key,
-        };
-        if (customerList?.length === 0) {
-            dispatch(getCustomerListThunk(request));
+        const lastLeave = lastFetched?.leaveList || 0;
+        if (!leaves || leaves.length === 0 || Date.now() - lastLeave > STALE_MS) {
+            dispatch(getlistLeavesThunk({ emp_leave_company: EMPLOYEE_STATUS[0]?.key }));
         }
-        setSelectedOption({})
-    }, [])
+        if (!customerList || customerList.length === 0) {
+            dispatch(getCustomerListThunk({ emp_leave_company: EMPLOYEE_STATUS[0]?.key }));
+        }
+        setSelectedOption({});
+    }, []);
 
     useEffect(() => {
         let request = {
@@ -380,531 +380,518 @@ export default function ManageCoustomer() {
                 <SubNavbar title={"Leave List"} header={'Leave List'} />
 
                 <div className="widget-content searchable-container list">
-                    {/* --------------------- start Contact ---------------- */}
-                    <div className="card card-body mb-2 p-3">
-                        <div className="row g-3">
-
-                            {/* Search Bar */}
-                            <div className="col-12 col-md-6 col-lg-4">
-                                <div className="position-relative mt-4 w-75">
-                                    <input
-                                        type="text"
-                                        className="form-control ps-5  "
-                                        id="input-search"
-                                        placeholder="Search leave ..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
-                                </div>
-                            </div>
-                            <div className="col-12 col-md-6 col-lg-1">
-                            </div>
-                            {/* Start Date */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">Start Date</label>
-                                <DatePicker
-                                    className="custom-datepicker w-100 p-2"
-                                    format={DateFormat?.DATE_FORMAT}
-                                    value={startDate}
-                                    onChange={(date) => {
-                                        setStartDate(date);
-                                        setEndDate(null);
+                    {/* Executive Two-Row Filter Bar (Option B Desktop / Option C Mobile) */}
+                    <ExecutiveFilterBar
+                        searchValue={globalFilterValue}
+                        onSearchChange={(e) => { setFirst(0); onGlobalFilterChange(e); }}
+                        onSearchClear={() => { setFirst(0); onGlobalFilterChange({ target: { value: '' } }); }}
+                        searchPlaceholder="Search employee or leave type..."
+                        actions={
+                            <>
+                                <button
+                                    type="button"
+                                    className="btn d-inline-flex align-items-center justify-content-center"
+                                    title="Add Leave Balance"
+                                    style={{ height: '40px', padding: '0 13px', borderRadius: '10px', backgroundColor: '#EAF4F8', border: '1px solid #1F7494', color: '#1F7494', fontSize: '12.5px', fontWeight: 600, gap: '6px', whiteSpace: 'nowrap' }}
+                                    onClick={() => { funcStatusChange(); }}
+                                >
+                                    <IoAddCircleOutline size={16} />
+                                    <span>Add Balance</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-primary d-inline-flex align-items-center justify-content-center"
+                                    style={{ height: '40px', padding: '0 14px', borderRadius: '10px', fontSize: '12.5px', gap: '6px', whiteSpace: 'nowrap' }}
+                                    onClick={() => { navigat(PATHS?.ADD_LEAVE); }}
+                                >
+                                    <IoAddCircleOutline size={17} />
+                                    <span>Add Leave</span>
+                                </button>
+                            </>
+                        }
+                        filters={
+                            <>
+                                <SegmentedControl
+                                    ariaLabel="Leave status filter"
+                                    options={[
+                                        { key: '', label: 'All Status' },
+                                        { key: '0', label: 'Pending', dotColor: '#D97706', activeTone: 'amber' },
+                                        { key: '1', label: 'Approved', dotColor: '#059669', activeTone: 'emerald' },
+                                        { key: '2', label: 'Rejected', dotColor: '#DC2626', activeTone: 'rose' },
+                                    ]}
+                                    value={String(selectedOption?.key ?? '')}
+                                    onChange={(opt) => {
+                                        const matched = ALLSTATUS_LIST.find((o) => String(o.key) === String(opt.key)) || ALLSTATUS_LIST[0];
+                                        setFirst(0);
+                                        handleSelect(matched);
                                     }}
                                 />
-                            </div>
 
-                            {/* End Date */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">End Date</label>
-                                <DatePicker
-                                    className="custom-datepicker w-100 p-2"
-                                    format={DateFormat?.DATE_FORMAT}
-                                    value={endDate}
-                                    onChange={(date) => {
-                                        setEndDate(date);
-                                        setPage(1);
+                                <StatusFilterPill
+                                    options={EMPLOYEE_STATUS}
+                                    selected={employeeStatus}
+                                    onSelect={(option) => {
+                                        setFirst(0);
+                                        onChangeApiCalling(option);
+                                        setEmployeeStatus(option);
                                     }}
-                                    disabled={!startDate}
-                                    disabledDate={disabledEndDate}
-                                />
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <label className="d-block mb-1 fw-semibold">Leave Status</label>
-                                <div className="btn-group w-100">
-                                    <button
-                                        type="button"
-                                        className="btn btn-info dropdown-toggle w-100"
-                                        data-bs-toggle="dropdown"
-                                        aria-haspopup="true"
-                                        aria-expanded="false"
-                                        style={{ height: '40px' }}
-                                    >
-                                        {selectedOption?.value || 'Select Status'}
-                                    </button>
-                                    <ul className="dropdown-menu w-100">
-                                        {ALLSTATUS_LIST?.map((option) => (
-                                            <li key={option.value}>
-                                                <a
-                                                    className="dropdown-item cursor_pointer text-black-50"
-                                                    onClick={() => handleSelect(option)}
-                                                >
-                                                    {option?.value}
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-1 mb-3 mb-md-0">
-                                <label className="d-block mb-1 fw-semibold">Status</label>
-                                <div className="btn-group w-100">
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-info dropdown-toggle w-100"
-                                        data-bs-toggle="dropdown"
-                                        aria-haspopup="true"
-                                        aria-expanded="false"
-                                        style={{ height: '40px' }}
-                                    >
-                                        {employeeStatus?.value || 'Select Status'}
-                                    </button>
-                                    <ul className="dropdown-menu w-100 border">
-                                        {EMPLOYEE_STATUS?.map((option) => (
-                                            <li key={option.key}>
-                                                <a
-                                                    className="dropdown-item cursor_pointer text-black-50"
-                                                    onClick={() => {
-                                                        onChangeApiCalling(option)
-                                                        setEmployeeStatus(option)
-                                                    }}
-                                                >
-                                                    {option?.value}
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="card p-3">
-                        <div className="row border-bottom pb-3 ">
-                            <div className="col-12 col-md-6 col-lg-3">
-
-                            </div>
-                            <div className="col-12 col-md-6 col-lg-9">
-                                <div className="d-flex flex-column flex-md-row justify-content-end align-items-stretch gap-2 ">
-                                    <div
-                                        // to="/emi_schedule_list/add_emi_schedule"
-                                        id="btn-add-contact"
-                                        className="btn btn-info d-flex align-items-center justify-content-centermt-md-0 w-md-auto "
-                                        style={{ height: '40px' }}
-                                        onClick={() => { navigat(PATHS?.ADD_LEAVE) }}
-                                    >
-                                        <span className="me-1">
-                                            <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
-                                        </span>
-                                        <span className="fw-semibold">Add Leave</span>
-                                    </div>
-                                    <Link
-                                        // to="/emi_schedule_list/add_emi_schedule"
-                                        id="btn-add-contact"
-                                        className="btn btn-info d-flex align-items-center justify-content-center mt-3 mt-md-0  w-md-auto "
-                                        style={{ height: '40px' }}
-                                        onClick={() => { funcStatusChange() }}
-                                    >
-                                        <span className="me-1">
-                                            <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
-                                        </span>
-                                        <span className="fw-semibold">Add Leave Balance</span>
-                                    </Link>
-                                </div>
-                            </div>
-                            <div className="col-md-8 col-xl-9 text-end d-flex justify-content-md-end justify-content-center mt-3 mt-md-0 gap-3">
-                            </div>
-                        </div>
-
-                        <div className="table-responsive">
-                            <DataTable
-                                value={updatedLeaveLeast?.length > 0 ? updatedLeaveLeast : []}
-                                paginator
-                                rows={15}
-                                globalFilter={globalFilterValue}
-                                sortField={sortField}
-                                sortOrder={sortOrder}
-                                onSort={handleSort}
-                                rowsPerPageOptions={
-                                    updatedLeaveLeast?.length > 50
-                                        ? [20, 30, 50, updatedLeaveLeast?.length]
-                                        : [20, 30, 40]
-                                }
-                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} entries'
-                                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                                loading={loading}
-                                // globalFilterFields={['name', 'annual_income']}
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block' }}>Leave Not Found.</span>}>
-
-                                <Column
-                                    field="id"
-                                    header="Id"
-                                    style={{ minWidth: '4rem' }}
-                                    body={(rowData, options) => options?.rowIndex + 1}
-                                    showFilterMenu={true}
-                                    sortable
                                 />
 
-                                <Column
-                                    field="show_employee_id"
-                                    header="Employee ID"
-                                    style={{ minWidth: '10rem', whiteSpace: 'nowrap', textTransform: 'capitalize' }}
-                                    body={(rowData) => <span>{rowData?.show_employee_id || '-'}</span>}
-                                />
+                                <div className="d-flex align-items-center" style={{ gap: '6px' }}>
+                                    <DatePicker className="custom-datepicker" format={DateFormat?.DATE_FORMAT} value={startDate} placeholder="Start Date" style={{ height: '40px', minHeight: '40px', width: '124px', borderRadius: '10px', backgroundColor: '#FFFFFF' }} onChange={(date) => { setStartDate(date); setEndDate(null); }} />
+                                    <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
+                                    <DatePicker className="custom-datepicker" format={DateFormat?.DATE_FORMAT} value={endDate} placeholder="End Date" style={{ height: '40px', minHeight: '40px', width: '124px', borderRadius: '10px', backgroundColor: '#FFFFFF' }} onChange={(date) => { setEndDate(date); setFirst(0); setPage(1); }} disabled={!startDate} disabledDate={disabledEndDate} />
+                                </div>
+                            </>
+                        }
+                        chips={[
+                            {
+                                key: 'emp_status',
+                                label: employeeStatus?.value || 'Active',
+                                tone: employeeStatus?.key === '1' ? 'red' : 'green',
+                                dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
+                            },
+                            ...(selectedOption?.key !== '' && selectedOption?.key !== undefined
+                                ? [{
+                                    key: 'leave_status',
+                                    label: selectedOption.value,
+                                    tone: 'teal',
+                                    onRemove: () => { setFirst(0); handleSelect(ALLSTATUS_LIST[0]); },
+                                }]
+                                : []),
+                            ...(startDate && endDate
+                                ? [{
+                                    key: 'range',
+                                    label: `${dayjs(startDate).format('DD MMM')} – ${dayjs(endDate).format('DD MMM')}`,
+                                    tone: 'teal',
+                                    onRemove: () => { setStartDate(null); setEndDate(null); setFirst(0); },
+                                }]
+                                : []),
+                        ]}
+                        activeFilterCount={
+                            (selectedOption?.key !== '' && selectedOption?.key !== undefined ? 1 : 0) +
+                            (employeeStatus?.key === '1' ? 1 : 0) +
+                            (startDate && endDate ? 1 : 0)
+                        }
+                        onClearAll={() => {
+                            setStartDate(null);
+                            setEndDate(null);
+                            setFirst(0);
+                            handleSelect(ALLSTATUS_LIST[0]);
+                            setEmployeeStatus(EMPLOYEE_STATUS[0]);
+                            onChangeApiCalling(EMPLOYEE_STATUS[0]);
+                        }}
+                    />
 
-                                <Column field="name" header="Name" style={{ minWidth: '12rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className='me-2'>{truncateWords(rowData.name) || '-'} </span>
-                                )} />
-
-                                <Column field="start_date" header="From" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.start_date, DateFormat?.DATE_FORMAT) || '-'} </span>
-                                )} />
-
-                                <Column field="end_date" header="To" style={{ minWidth: '8em' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.end_date, DateFormat?.DATE_FORMAT) || '-'} </span>
-                                )} />
-
-                                <Column field="days" header="Days" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.days || '-'} </span>
-                                )} />
-
-                                <Column field="leave_type" header="Type" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <span className='me-2'>{rowData?.leave_type || '-'}</span>
-                                )} />
-
-                                <Column field="created_at" header="Request Date" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.created_at, DateFormat?.DATE_FORMAT) || '-'} </span>
-                                )} />
-
-                                <Column field="is_active" data-pc-section="root" header="Status" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <>
-                                        {rowData?.user_status == 3 ?
-                                            <span className={`p-tag p-component  badge  text-light fw-semibold px-3 rounded-4 py-2 me-2 status_font ${STATUS_COLORS.DANGER}`} data-pc-name="tag" data-pc-section="root" >
-                                                <span className="p-tag-value" data-pc-section="value">Cancel</span>
+                    {/* Mobile Cards (< 768px) */}
+                    <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                        {(loading || isLeaveLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
+                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                        ) : updatedLeaveLeast?.length > 0 ? (
+                            updatedLeaveLeast.map((rowData, idx) => {
+                                const nameStr = rowData?.name || '-';
+                                const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                const isCancel = rowData?.user_status == 3;
+                                const isApproved = !isCancel && rowData?.status == 1;
+                                const isRejected = !isCancel && rowData?.status == 2;
+                                return (
+                                    <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '14px', borderRadius: '12px' }}>
+                                        <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                            <div className="d-flex align-items-center" style={{ gap: '10px', minWidth: 0 }}>
+                                                <span className="d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: '34px', height: '34px', backgroundColor: '#EAF4F8', color: '#1F7494', fontSize: '12px', fontWeight: 600, flexShrink: 0 }}>{initials}</span>
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div className="text-truncate" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>{nameStr}</div>
+                                                    <div style={{ fontSize: '11.5px', color: '#64748B' }}>{formatDate(rowData.start_date, DateFormat?.DATE_FORMAT) || '-'} – {formatDate(rowData.end_date, DateFormat?.DATE_FORMAT) || '-'}</div>
+                                                </div>
+                                            </div>
+                                            <span className={`badge status_font ${isCancel || isRejected ? 'status-danger' : isApproved ? 'status-success' : 'status-warning'}`}>
+                                                <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: isCancel || isRejected ? '#DC2626' : isApproved ? '#059669' : '#D97706', display: 'inline-block' }} />
+                                                {isCancel ? 'Cancel' : isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
                                             </span>
-                                            : rowData?.status == 1 ? (
-                                                <span className={`p-tag p-component cursor_pointer badge  text-light fw-semibold px-3 rounded-4 py-2 me-2 status_font ${STATUS_COLORS.SUCCESS}`} data-pc-name="tag" data-pc-section="root"  >
-                                                    <span className="p-tag-value" data-pc-section="value">Approved</span>
-                                                </span>
-                                            ) : rowData?.status == 2 ? (
-                                                <span className={`p-tag p-component cursor_pointer badge  text-light fw-semibold px-3 rounded-4 py-2 me-2 status_font ${STATUS_COLORS.DANGER}`} data-pc-name="tag" data-pc-section="root" >
-                                                    <span className="p-tag-value" data-pc-section="value">Rejected</span>
-                                                </span>
-                                            ) : <span className={`p-tag p-component cursor_pointer badge  text-light fw-semibold px-3 rounded-4 py-2 me-2 status_font ${STATUS_COLORS.WARNING}`} data-pc-name="tag" data-pc-section="root" >
-                                                <span className="p-tag-value" data-pc-section="value">Pending</span>
-                                            </span>
-                                        }
-                                    </>
-                                )} />
-
-                                {
-                                    getLocalStorageItem(Constatnt?.ROLE_KEY) == Constatnt?.ADMIN  && <Column
-                                        field="status"
-                                        header="Action"
-                                        style={{ minWidth: "6rem" }}
-                                        body={(rowData) => (
-                                            <div className="action-btn d-flex align-items-center">
-                                                {
-                                                    rowData?.status == 0 && rowData?.user_status != 3 ? (<>
-                                                        <a
-                                                            className="text-success cursor_pointer me-2"
-                                                            onClick={() => { openActionModelFunc(rowData, 'approved') }}
-                                                        >
-                                                            <i className="ti ti-check fs-7"></i>
-                                                        </a>
-                                                        <a
-                                                            className="text-danger cursor_pointer"
-                                                            onClick={() => { openActionModelFunc(rowData, 'cancel') }}
-                                                        >
-                                                            <i className="ti ti-x fs-7"></i>
-                                                        </a>
-                                                    </>) : (<>
-
-                                                        <a className="text-success me-2 disabled-status" >
-                                                            <i className="ti ti-check fs-7"></i>
-                                                        </a>
-
-                                                        <a className={`text-danger ${rowData?.status == 1 && rowData.start_date && moment(rowData.start_date, DateFormat?.DATE_DASH_TIME_FORMAT, true).isAfter(moment(), "day") ? "cursor_pointer" : "disabled-status"}`}
-                                                            onClick={() => {
-                                                                if (rowData?.status == 1 // && rowData.start_date && moment(rowData.start_date, DateFormat?.DATE_FORMAT).isAfter(moment(), "day")
-                                                                ) {
-                                                                    openActionModelFunc(rowData, "cancel");
-                                                                }
-                                                            }}
-                                                        >
-                                                            <i className="ti ti-x fs-7"></i>
-                                                        </a>
-                                                    </>)
-                                                }
-                                            </div>
-                                        )}
-                                    />
-                                }
-
-                                <Column field="status" header="View" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <div className="action-btn">
-                                        <Link onClick={() => {
-                                            // if (rowData?.breaks?.length > 0) {
-                                            openViewModelFunc(rowData);
-                                            // }
-                                        }}
-                                            state={rowData}
-                                            className={`text-custom-theam edit cursor_pointer`}
-                                        >
-                                            <i className="ti ti-eye fs-7" />
-                                        </Link>
-
-                                    </div>
-                                )} />
-
-                            </DataTable>
-
-                            <div className=''>
-                                <Pagination per_page={50 || perPage} pageCount={leaves?.total_count} onPageChange={onPageChange} page={page} />
-                            </div>
-
-                        </div>
-                    </div>
-                </div >
-            </div >
-
-            <div className={`modal custom-modal  ${addLeaveModal ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-lg modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{'Add Leave Balance'} </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeLeaveModelFunc() }} />
-                        </div>
-
-                        <div className="modal-body">
-                            <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body p-4">
-                                        <div className="row g-3">
-                                            {/* Payment Type */}
-                                            <div className="col-12 col-md-6">
-                                                <div className="mb-1">
-                                                    <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                        Select Employee<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="payment_status"
-                                                            className="form-control ps-2"
-                                                            autoComplete="off"
-                                                            style={{ fontWeight: '600' }}
-                                                            {...register(AstroInputTypesEnum.EMPLOYEE, {
-                                                                required: "Select employee",
-                                                                // onChange: (e) => changeStatusFunction(e.target.value),
-                                                            })}
-                                                        >
-                                                            {selectOptionCustomer(customerList)}
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div className="col-12 col-md-6">
-                                                <div className="mb-1">
-                                                    <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                        Leave Type<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="payment_status"
-                                                            className="form-control ps-2"
-                                                            autoComplete="off"
-                                                            style={{ fontWeight: '600' }}
-                                                            {...register(AstroInputTypesEnum.LEAVE_TYPE, {
-                                                                required: "Select leave type",
-                                                                // onChange: (e) => changeStatusFunction(e.target.value),
-                                                            })}
-                                                        >
-                                                            {selectOption(LEAVE_TYPE_LIST)}
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.LEAVE_TYPE]?.message}
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div className="mb-1">
-                                                <label htmlFor="product_name" className="form-label fw-semibold">
-                                                    Leave Balance<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="number"
-                                                        step="0.01"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter leave balance"
-                                                        autoComplete='false'
-                                                        {...register(AstroInputTypesEnum.LEAVE_BALANCE, { required: "Enter leave balance" })}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.LEAVE_BALANCE]?.message}
-                                                </label>
-                                            </div>
-
-                                            <div className="modal-footer justify-content-center">
-                                                <button type="button" className="btn btn-danger" onClick={() => { closeLeaveModelFunc() }}>Cancel</button>
-                                                <button type="submit" className="btn btn-primary">Submit</button>
+                                        </div>
+                                        <div className="d-flex align-items-center justify-content-between pt-2" style={{ borderTop: '1px solid #F1F5F9', fontSize: '12px', color: '#475569' }}>
+                                            <span>{rowData?.leave_type || '-'} · <strong style={{ color: '#0F172A' }}>{rowData?.days || '-'} day</strong></span>
+                                            <div className="d-flex align-items-center" style={{ gap: '6px' }}>
+                                                <button type="button" className="btn btn-light btn-sm" onClick={() => openViewModelFunc(rowData)} style={{ height: '28px', padding: '0 10px', borderRadius: '7px', fontSize: '11px' }}>View</button>
+                                                {getLocalStorageItem(Constatnt?.ROLE_KEY) == Constatnt?.ADMIN && rowData?.status == 0 && !isCancel && (
+                                                    <>
+                                                        <button type="button" className="btn-approve-solid" onClick={() => openActionModelFunc(rowData, 'approved')} style={{ height: '28px', padding: '0 10px', fontSize: '11.5px' }}>
+                                                            <i className="ti ti-check" style={{ fontSize: '13px' }} />Approve
+                                                        </button>
+                                                        <button type="button" className="btn-reject-outline" onClick={() => openActionModelFunc(rowData, 'cancel')} style={{ height: '28px', padding: '0 10px', fontSize: '11.5px' }}>
+                                                            <i className="ti ti-x" style={{ fontSize: '13px' }} />Reject
+                                                        </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
+                                );
+                            })
+                        ) : (
+                            <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>Leave Not Found.</div>
+                        )}
+                    </div>
+
+                    {/* Desktop DataTable (Figma 33:2) */}
+                    <div className="d-none d-md-block">
+                        {(loading || isLeaveLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
+                            <TableSkeleton variant="table" rows={6} columns={7} withAvatar />
+                        ) : (
+                            <div className="card p-0 overflow-hidden">
+                                <div className="table-responsive">
+                                    <DataTable
+                                        value={updatedLeaveLeast?.length > 0 ? updatedLeaveLeast : []}
+                                        paginator
+                                        first={first}
+                                        rows={perPage}
+                                        onPage={(e) => setFirst(e.first)}
+                                        globalFilter={globalFilterValue}
+                                        globalFilterFields={['name', 'show_employee_id', 'leave_type']}
+                                        sortField={sortField}
+                                        sortOrder={sortOrder}
+                                        onSort={handleSort}
+                                        currentPageReportTemplate='Showing {first} to {last} of {totalRecords} leaves'
+                                        paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                                        paginatorLeft={
+                                            <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                                <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                                <div style={{ width: '76px' }}>
+                                                    <ThemeSelect value={String(perPage)} onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }} style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}>
+                                                        <option value="10">10</option>
+                                                        <option value="15">15</option>
+                                                        <option value="50">50</option>
+                                                        <option value="100">100</option>
+                                                    </ThemeSelect>
+                                                </div>
+                                            </div>
+                                        }
+                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Leave Not Found.</span>}
+                                    >
+                                        <Column
+                                            field="name"
+                                            header="Employee"
+                                            sortable
+                                            style={{ minWidth: '15rem', textTransform: 'capitalize' }}
+                                            body={(rowData) => {
+                                                const nameStr = rowData?.name || '-';
+                                                const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                                return (
+                                                    <div className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                                        <span className="d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: '32px', height: '32px', backgroundColor: '#EAF4F8', color: '#1F7494', fontSize: '11.5px', fontWeight: 600, flexShrink: 0 }}>{initials}</span>
+                                                        <div>
+                                                            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>{truncateWords(nameStr)}</div>
+                                                            <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B' }}>{rowData?.show_employee_id || '-'}</div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }}
+                                        />
+                                        <Column field="leave_type" header="Leave Type" style={{ minWidth: '7.5rem', whiteSpace: 'nowrap', textTransform: 'capitalize' }} body={(rowData) => <span style={{ fontWeight: 600, color: '#0F172A' }}>{rowData?.leave_type || '-'}</span>} />
+                                        <Column field="start_date" header="Dates" sortable style={{ minWidth: '12rem', whiteSpace: 'nowrap' }} body={(rowData) => <span style={{ color: '#334155', fontSize: '12.5px' }}>{formatDate(rowData.start_date, DateFormat?.DATE_FORMAT) || '-'} – {formatDate(rowData.end_date, DateFormat?.DATE_FORMAT) || '-'}</span>} />
+                                        <Column field="days" header="Days" style={{ minWidth: '5rem', whiteSpace: 'nowrap' }} body={(rowData) => <span style={{ fontWeight: 600, color: '#0F172A' }}>{rowData?.days || '-'}</span>} />
+                                        <Column field="created_at" header="Request Date" style={{ minWidth: '8.5rem', whiteSpace: 'nowrap' }} body={(rowData) => <span style={{ color: '#475569', fontSize: '12.5px' }}>{formatDate(rowData.created_at, DateFormat?.DATE_FORMAT) || '-'}</span>} />
+                                        <Column field="is_active" header="Status" style={{ minWidth: '8rem', whiteSpace: 'nowrap' }} body={(rowData) => {
+                                            const isCancel = rowData?.user_status == 3;
+                                            const isApproved = !isCancel && rowData?.status == 1;
+                                            const isRejected = !isCancel && rowData?.status == 2;
+                                            return (
+                                                <span className={`badge status_font ${isCancel || isRejected ? 'status-danger' : isApproved ? 'status-success' : 'status-warning'}`}>
+                                                    <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: isCancel || isRejected ? '#DC2626' : isApproved ? '#059669' : '#D97706', display: 'inline-block' }} />
+                                                    {isCancel ? 'Cancel' : isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
+                                                </span>
+                                            );
+                                        }} />
+                                        <Column field="actions" header="Actions" style={{ minWidth: '14rem', whiteSpace: 'nowrap' }} body={(rowData) => (
+                                            <div className="d-inline-flex align-items-center" style={{ gap: '6px' }}>
+                                                <div className="action-btn">
+                                                    <a className="cursor_pointer" onClick={() => openViewModelFunc(rowData)} title="View Details"><i className="ti ti-eye" /></a>
+                                                </div>
+                                                {getLocalStorageItem(Constatnt?.ROLE_KEY) == Constatnt?.ADMIN && (
+                                                    rowData?.status == 0 && rowData?.user_status != 3 ? (
+                                                        <>
+                                                            <button type="button" className="btn-approve-solid" onClick={() => openActionModelFunc(rowData, 'approved')}>
+                                                                <i className="ti ti-check" style={{ fontSize: '13px' }} />Approve
+                                                            </button>
+                                                            <button type="button" className="btn-reject-outline" onClick={() => openActionModelFunc(rowData, 'cancel')}>
+                                                                <i className="ti ti-x" style={{ fontSize: '13px' }} />Reject
+                                                            </button>
+                                                        </>
+                                                    ) : rowData?.status == 1 ? (
+                                                        <button type="button" className="btn-reject-outline" onClick={() => openActionModelFunc(rowData, 'cancel')}>
+                                                            <i className="ti ti-x" style={{ fontSize: '13px' }} />Cancel
+                                                        </button>
+                                                    ) : (
+                                                        <span className="d-inline-flex align-items-center" style={{ fontSize: '12px', fontWeight: 500, color: '#64748B', marginLeft: '2px', gap: '4px' }}>
+                                                            <i className="ti ti-circle-check" style={{ fontSize: '14px', color: '#94A3B8' }} />Completed
+                                                        </span>
+                                                    )
+                                                )}
+                                            </div>
+                                        )} />
+                                    </DataTable>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <div className={`modal custom-modal ${addLeaveModal ? "fade show d-block" : "d-none"}`}
+                id="addLeaveBalanceModal" tabIndex={-1} role="dialog" aria-labelledby="addLeaveBalanceModalTitle" aria-hidden="true">
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '500px' }}>
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" id="addLeaveBalanceModalTitle" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    Add Leave Balance
+                                </h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    Credit casual or comp off balance for an employee
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeLeaveModelFunc() }} />
+                        </div>
+
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
+                            <form onSubmit={handleSubmit(onSubmitData)}>
+                                <div className="row g-3">
+                                    <div className="col-12 col-md-6">
+                                        <label htmlFor="payment_status" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                            Select Employee<span className="text-danger ms-1">*</span>
+                                        </label>
+                                        <Controller
+                                            name={AstroInputTypesEnum.EMPLOYEE}
+                                            control={control}
+                                            rules={{ required: "Select employee" }}
+                                            render={({ field }) => (
+                                                <ThemeSelect
+                                                    name={field.name}
+                                                    value={field.value ?? ''}
+                                                    onChange={field.onChange}
+                                                    onBlur={field.onBlur}
+                                                    placeholder="Select employee"
+                                                    isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
+                                                >
+                                                    {selectOptionCustomer(customerList)}
+                                                </ThemeSelect>
+                                            )}
+                                        />
+                                        {errors[AstroInputTypesEnum.EMPLOYEE]?.message && (
+                                            <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.EMPLOYEE]?.message}</div>
+                                        )}
+                                    </div>
+
+                                    <div className="col-12 col-md-6">
+                                        <label htmlFor="leave_type_bal" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                            Leave Type<span className="text-danger ms-1">*</span>
+                                        </label>
+                                        <Controller
+                                            name={AstroInputTypesEnum.LEAVE_TYPE}
+                                            control={control}
+                                            rules={{ required: "Select leave type" }}
+                                            render={({ field }) => (
+                                                <ThemeSelect
+                                                    name={field.name}
+                                                    value={field.value ?? ''}
+                                                    onChange={field.onChange}
+                                                    onBlur={field.onBlur}
+                                                    placeholder="Select type"
+                                                    isInvalid={Boolean(errors[AstroInputTypesEnum.LEAVE_TYPE])}
+                                                >
+                                                    {selectOption(LEAVE_TYPE_LIST)}
+                                                </ThemeSelect>
+                                            )}
+                                        />
+                                        {errors[AstroInputTypesEnum.LEAVE_TYPE]?.message && (
+                                            <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.LEAVE_TYPE]?.message}</div>
+                                        )}
+                                    </div>
+
+                                    <div className="col-12">
+                                        <label htmlFor="leave_bal_input" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                            Leave Balance<span className="text-danger ms-1">*</span>
+                                        </label>
+                                        <input
+                                            id="leave_bal_input"
+                                            type="number"
+                                            step="0.01"
+                                            className="form-control"
+                                            placeholder="Enter leave balance (e.g. 1 or 0.5)"
+                                            autoComplete="off"
+                                            style={{ height: '42px', borderRadius: '10px', borderColor: '#E2E8F0', fontSize: '13px' }}
+                                            {...register(AstroInputTypesEnum.LEAVE_BALANCE, { required: "Enter leave balance" })}
+                                        />
+                                        {errors[AstroInputTypesEnum.LEAVE_BALANCE]?.message && (
+                                            <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.LEAVE_BALANCE]?.message}</div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="d-flex justify-content-end align-items-center pt-3 mt-3" style={{ borderTop: '1px solid #EEF2F6', gap: '10px' }}>
+                                    <button type="button" className="btn btn-light" style={{ height: '40px', minWidth: '92px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }} onClick={() => { closeLeaveModelFunc() }}>Cancel</button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '40px', minWidth: '132px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }}>Save Balance</button>
                                 </div>
                             </form>
                         </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 addLeaveModal && (
                     <div className="modal-backdrop fade show"></div>
                 )
             }
 
-            <div className={`modal custom-modal  ${actionModal ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-md modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title">{selectedLeave?.actionType === "approved" ? 'Are you sure approve leave ?' : "Rejection Reason"} </h6>
+            <div className={`modal custom-modal ${actionModal ? "fade show d-block" : "d-none"}`}
+                id="leaveActionModal" tabIndex={-1} role="dialog" aria-labelledby="leaveActionModalTitle" aria-hidden="true">
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '460px' }}>
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-0" id="leaveActionModalTitle" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    {selectedLeave?.actionType === "approved" ? 'Approve Leave' : "Rejection Reason"}
+                                </h6>
+                            </div>
                             <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeActionModelFunc() }} />
                         </div>
-                        <div className="modal-body">
+                        <div className="modal-body" style={{ padding: '22px' }}>
                             <form onSubmit={handleSubmit2(handleStatus)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body pt-4 p-2 ">
-                                        <div className="row g-3">
-                                            {/* Payment Type */}
-                                            {/* <input
-                                                type="hidden"
-                                                step="0.01"
-                                                className="form-control ps-2"
-                                                placeholder="Enter leave balance"
-                                                autoComplete='false'
-                                                value={selectedLeave?.actionType === "approved" ? 1 : 2}
-                                                {...register('actionType')}
-                                            /> */}
-                                            {
-                                                selectedLeave?.actionType === "approved" ? (<>
-                                                    <div className="text-center mb-3">
-                                                        <BsQuestionOctagon style={{ fontSize: '2rem' }} />
-                                                    </div>
-                                                    <p className="fw-semibold fs-4 text-center">
-                                                        Are you sure you want to approve this leave?
-                                                    </p>
-                                                </>) : (<>
-                                                    <div className="mb-1">
-                                                        <label htmlFor="reason" className="form-label fw-semibold">
-                                                            Reason<span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <textarea
-                                                                id="reason"
-                                                                className="form-control ps-2"
-                                                                placeholder="Enter reason"
-                                                                rows={3} // 👈 controls height
-                                                                {...register2(AstroInputTypesEnum.REASON, { required: "Enter reason" })}
-                                                            />
-                                                        </div>
-
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors2[AstroInputTypesEnum.REASON]?.message}
-                                                        </label>
-                                                    </div>
-                                                </>)
-                                            }
-                                            <div className="modal-footer justify-content-center">
-                                                <button type="button" className="btn btn-danger" onClick={() => { closeActionModelFunc() }}>Cancel</button>
-                                                <button type="submit" className="btn btn-primary"> {selectedLeave?.actionType === "approved" ? 'Yes, Approve Leave' : 'Submit'}</button>
-                                            </div>
+                                {selectedLeave?.actionType === "approved" ? (
+                                    <div className="text-center py-2">
+                                        <div
+                                            className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                                            style={{ width: '56px', height: '56px', backgroundColor: '#EAF4F8', color: '#1F7494' }}
+                                        >
+                                            <BsQuestionOctagon size={26} />
                                         </div>
+                                        <h6 style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>
+                                            Confirm Leave Approval
+                                        </h6>
+                                        <p style={{ fontSize: '13px', color: '#64748B', marginBottom: 0 }}>
+                                            Are you sure you want to approve this leave request?
+                                        </p>
                                     </div>
+                                ) : (
+                                    <div>
+                                        <label htmlFor="reason" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                            Reason<span className="text-danger ms-1">*</span>
+                                        </label>
+                                        <textarea
+                                            id="reason"
+                                            className="form-control"
+                                            placeholder="Enter rejection / cancel reason"
+                                            rows={3}
+                                            style={{ borderRadius: '10px', borderColor: '#E2E8F0', fontSize: '13px' }}
+                                            {...register2(AstroInputTypesEnum.REASON, { required: "Enter reason" })}
+                                        />
+                                        {errors2[AstroInputTypesEnum.REASON]?.message && (
+                                            <div className="errorc ps-1 pt-1">{errors2[AstroInputTypesEnum.REASON]?.message}</div>
+                                        )}
+                                    </div>
+                                )}
+                                <div className="d-flex justify-content-end align-items-center pt-3 mt-3" style={{ borderTop: '1px solid #EEF2F6', gap: '10px' }}>
+                                    <button type="button" className="btn btn-light" style={{ height: '38px', minWidth: '88px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }} onClick={() => { closeActionModelFunc() }}>Cancel</button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '38px', minWidth: '130px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }}>
+                                        {selectedLeave?.actionType === "approved" ? 'Yes, Approve' : 'Submit'}
+                                    </button>
                                 </div>
                             </form>
                         </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 actionModal && (
                     <div className="modal-backdrop fade show"></div>
                 )
             }
 
-            <div className={`modal custom-modal  ${viewModel ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-lg modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-6"> Leave Details </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeViewModelFunc() }} />
+            <div className={`modal custom-modal ${viewModel ? "fade show d-block" : "d-none"}`}
+                id="leaveDetailsModal" tabIndex={-1} role="dialog" aria-labelledby="leaveDetailsModalTitle" aria-hidden="true">
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '520px' }}>
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h6 className="modal-title mb-1" id="leaveDetailsModalTitle" style={{ color: '#FFFFFF', fontSize: '16px', fontWeight: 600 }}>
+                                    Leave Details
+                                </h6>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {selectedLeave?.name ? `${selectedLeave.name} · ` : ''}{selectedLeave?.leave_type ? String(selectedLeave.leave_type).toUpperCase() : 'Leave Entry'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeViewModelFunc() }} />
                         </div>
-                        <div className="modal-body ">
-                            <div className="row m-2">
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
+                            {(() => {
+                                const nameStr = selectedLeave?.name || '-';
+                                const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                const isCancel = selectedLeave?.user_status == 3;
+                                const isApproved = !isCancel && selectedLeave?.status == 1;
+                                const isRejected = !isCancel && selectedLeave?.status == 2;
+                                return (
+                                    <div className="d-flex align-items-center justify-content-between mb-3" style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#F8FAFC', border: '1px solid #EEF2F6', gap: '10px' }}>
+                                        <div className="d-flex align-items-center" style={{ gap: '10px', minWidth: 0 }}>
+                                            <span className="d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: '36px', height: '36px', backgroundColor: '#EAF4F8', color: '#1F7494', fontSize: '12px', fontWeight: 600, flexShrink: 0 }}>
+                                                {initials}
+                                            </span>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div className="text-truncate" style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                    {nameStr}
+                                                </div>
+                                                <div style={{ fontSize: '11.5px', color: '#64748B' }}>
+                                                    {selectedLeave?.show_employee_id || 'Employee'} · Requested {selectedLeave?.created_at ? formatDate(selectedLeave.created_at, DateFormat?.DATE_FORMAT) : '-'}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <span className={`badge status_font ${isCancel || isRejected ? 'status-danger' : isApproved ? 'status-success' : 'status-warning'}`}>
+                                            <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: isCancel || isRejected ? '#DC2626' : isApproved ? '#059669' : '#D97706', display: 'inline-block' }} />
+                                            {isCancel ? 'Cancel' : isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
+                                        </span>
+                                    </div>
+                                );
+                            })()}
+
+                            <div className="row g-2 mb-3">
                                 {[
-                                    { label: "Leave Type", value: selectedLeave?.leave_type },
-                                    { label: "Request Date", value: formatDate(selectedLeave?.created_at, DateFormat?.DATE_FORMAT) },
-                                    { label: "Days", value: selectedLeave?.days },
-                                    { label: "Start Date", value: formatDate(selectedLeave?.start_date, DateFormat?.DATE_FORMAT) },
-                                    { label: "End Date", value: formatDate(selectedLeave?.end_date, DateFormat?.DATE_FORMAT) },
-                                ].map((item, index) => (
-
-                                    <div key={index} className="col-md-4 mb-4">
-
-                                        {
-                                            item.value && <>
-                                                <p className="mb-1 fontSize14">{item.label}</p>
-                                                <h6 className="fw-meduim mb-0 fontSize16 text-capitalize">{item.value || 'N/A'}</h6>
-                                            </>
-                                        }
+                                    { label: "Leave Type", value: selectedLeave?.leave_type || '—', capitalize: true },
+                                    { label: "Days", value: selectedLeave?.days ? `${selectedLeave.days} Day${Number(selectedLeave.days) === 1 ? '' : 's'}` : '—' },
+                                    { label: "Start Date", value: selectedLeave?.start_date ? formatDate(selectedLeave.start_date, DateFormat?.DATE_FORMAT) : '—' },
+                                    { label: "End Date", value: selectedLeave?.end_date ? formatDate(selectedLeave.end_date, DateFormat?.DATE_FORMAT) : '—' },
+                                ].map((item) => (
+                                    <div key={item.label} className="col-6">
+                                        <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #EEF2F6', backgroundColor: '#FFFFFF' }}>
+                                            <div style={{ fontSize: '11px', fontWeight: 500, color: '#64748B', marginBottom: '3px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{item.label}</div>
+                                            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', textTransform: item.capitalize ? 'capitalize' : 'none' }}>{item.value}</div>
+                                        </div>
                                     </div>
                                 ))}
+                            </div>
 
-                                {
-                                    selectedLeave?.reason && <>
-                                        <div className={`${selectedLeave?.admin_reason ? 'col-md-6' : 'col-md-12'} mb-4`}>
-                                            <p className="mb-1 fontSize14">Reason</p>
-                                            <h6 className="fw-meduim mb-0 fontSize16 text-capitalize">{QuillContentRowWise(selectedLeave.reason ? selectedLeave.reason : "-")}</h6>
+                            {(selectedLeave?.reason || selectedLeave?.admin_reason) && (
+                                <div className="d-flex flex-column" style={{ gap: '10px' }}>
+                                    {selectedLeave?.reason && (
+                                        <div className="hrms-reason-box" style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #EEF2F6' }}>
+                                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Employee Reason</div>
+                                            <div>{QuillContentRowWise(selectedLeave.reason || '-')}</div>
                                         </div>
-                                    </>
-                                }
-
-                                {selectedLeave?.admin_reason &&
-                                    <>
-                                        <div className="col-md-6 mb-4">
-                                            <p className="mb-1 fontSize14">Admin Reason</p>
-                                            <h6 className="fw-meduim mb-0 fontSize16 text-capitalize">{QuillContentRowWise(selectedLeave.admin_reason ? selectedLeave.admin_reason : "-") || 'N/A'}</h6>
+                                    )}
+                                    {selectedLeave?.admin_reason && (
+                                        <div className="hrms-reason-box" style={{ padding: '12px 14px', borderRadius: '10px', backgroundColor: '#EAF4F8', border: '1px solid rgba(31, 116, 148, 0.16)' }}>
+                                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#1F7494', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Admin Note / Reason</div>
+                                            <div>{QuillContentRowWise(selectedLeave.admin_reason || '-')}</div>
                                         </div>
-                                    </>
-                                }
+                                    )}
+                                </div>
+                            )}
 
+                            <div className="d-flex justify-content-end pt-3 mt-3" style={{ borderTop: '1px solid #EEF2F6' }}>
+                                <button type="button" className="btn btn-light" style={{ height: '38px', minWidth: '88px', borderRadius: '9px', fontSize: '12.5px', fontWeight: 600 }} onClick={() => { closeViewModelFunc() }}>Close</button>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 viewModel && (
                     <div className="modal-backdrop fade show"></div>

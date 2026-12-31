@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react'
+﻿import React, { useState, useEffect, useRef } from 'react'
 import Swal from 'sweetalert2'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import BackLink from '../../components/ui/BackLink';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
 import Footer from '../../layout/Footer';
@@ -9,15 +11,13 @@ import { Language, TOAST_ERROR, TOAST_SUCCESS, allowLettersAndSpaces } from '../
 import { addEmployeeLeaves, addEmployeeLeavesNew, AddUser, availableLeaveBalanceList, CustomerDetails, departnmentList, EditUser, } from '../../utils/api.services';
 import SubNavbar from '../../layout/SubNavbar';
 import categoryImage from '../../assets/Images/Group 48096953.png'
-import { uploadImageOnAWS } from '../../utils/aws.service';
 import Constatnt, { AwsFolder, Codes } from '../../config/constant';
-import { SketchPicker } from 'react-color';
 import { formatDate, formatDateDyjs, getCommaSeparatedNames, getFileNameFromUrl, handelInputText, selectOption, selectOptionCustomer, textInputValidation, textValidation } from '../../config/commonFunction';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, HALF_DAY_TYPE, InputRegex, InputTypesEnum, LEAVE_DAY, LEAVE_TYPE_LIST, LEAVE_TYPE_LIST_AVAILABLE } from '../../config/commonVariable';
 import { useDispatch, useSelector } from 'react-redux';
 import { getCustomerListThunk, getlistLeavesThunk, setLoader } from '../../Store/slices/MasterSlice';
 import { LazyLoadImage } from "react-lazy-load-image-component";
-import CountryMobileNumber from '../../pages/CommonPages/CountryMobileNumber';
+import CountryMobileNumber from '../../legacy_pages/CommonPages/CountryMobileNumber';
 import Spinner from '../../component/Spinner';
 import { DatePicker, Select, Space } from 'antd';
 import dayjs from 'dayjs';
@@ -203,250 +203,244 @@ export default function AddCustomer() {
         <>
             {<Spinner isActive={is_loding} message={'Please Wait'} />}
             <div className="container-fluid mw-100">
+                <BackLink to={PATHS.LEAVE_LIST} label="Back to Leave List" />
                 <SubNavbar title={userData ? 'Edit Employee' : 'Add Employee'} header={'Employee List'} subHeaderOnlyView={userData ? 'Edit Employee' : 'Add Employee'} />
                 <div className="row">
-                    {
-                        selectedEmployee &&
-                        <div className="col-12 justify-content-center">
-                            <div className="card  ">
-                                <div className="p-3 row_2">
-
-                                    <div className="py-3 border-bottom chat-meta-user d-flex align-items-center justify-content-between mb-4">
-                                        <h5 className="text-secondary mb-0 fw-semibold fs-4">Employee Leave Details</h5>
+                    {selectedEmployee && (
+                        <div className="col-12 mb-3">
+                            <div className="hrms-card" style={{ padding: '18px 20px', borderRadius: '14px' }}>
+                                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2" style={{ borderBottom: '1px solid #EEF2F6' }}>
+                                    <div>
+                                        <h5 className="mb-0" style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
+                                            Employee Leave Balance
+                                        </h5>
+                                        <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                                            {selectedEmployee?.name || 'Employee'} · {selectedEmployee?.employee_id || '—'}
+                                        </div>
                                     </div>
+                                    <span className="badge status_font status-blue">Live Balance</span>
+                                </div>
 
-                                    <div className="row">
-                                        {[
-                                            // { label: "Employee Id", value: selectedEmployee?.employee_id },
-                                            // { label: "Name", value: selectedEmployee?.name },
-                                            // { label: "Gender", value: selectedEmployee?.gender == "M" ? "Male" : selectedEmployee?.gender == "F" ? "Female" : "Other" },
-                                            { label: "Casual Leave", value: selectedEmployee?.casual },
-                                            { label: "Compoff Leave", value: selectedEmployee?.compoff },
-                                            {
-                                                label: "Total Leave",
-                                                value:
-                                                    (Number(selectedEmployee?.casual) || 0) +
-                                                    (Number(selectedEmployee?.compoff) || 0)
-                                            }
-                                        ].map((item, index) => (
-                                            <div className='col-12 col-sm-6 col-md-3 col-lg-4 '>
-                                                <div key={index} className="card border-1 zoom-in them-light shadow-sm">
-                                                    <div className="p-2 text-center">
-                                                        <p className="fw-semibold fs-5 text-dark ">{item.label}</p>
-                                                        <h5 className="fw-semibold text-dark mb-0 fs-5">
-                                                            {item.value || '-'}
-                                                        </h5>
-                                                    </div>
-                                                </div>
+                                <div className="row g-3">
+                                    {[
+                                        { label: "Casual Leave (CL)", value: selectedEmployee?.casual ?? 0, bg: '#EAF4F8', color: '#1F7494', border: 'rgba(31, 116, 148, 0.16)' },
+                                        { label: "Comp Off Leave (CO)", value: selectedEmployee?.compoff ?? 0, bg: '#FFFBEB', color: '#D97706', border: 'rgba(217, 119, 6, 0.18)' },
+                                        { label: "Total Available", value: (Number(selectedEmployee?.casual) || 0) + (Number(selectedEmployee?.compoff) || 0), bg: '#ECFDF5', color: '#059669', border: 'rgba(5, 150, 105, 0.18)' },
+                                    ].map((item) => (
+                                        <div key={item.label} className="col-12 col-sm-4">
+                                            <div style={{ padding: '14px 16px', borderRadius: '12px', backgroundColor: item.bg, border: `1px solid ${item.border}` }}>
+                                                <div style={{ fontSize: '12px', fontWeight: 500, color: '#475569', marginBottom: '4px' }}>{item.label}</div>
+                                                <div style={{ fontSize: '24px', fontWeight: 600, color: item.color, lineHeight: 1.2 }}>{item.value}</div>
                                             </div>
-                                        ))}
-                                    </div>
-                                    {/* </div> */}
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
                         </div>
-                    }
+                    )}
 
-                    <div className="col-12 justify-content-center">
-                        <div className='row justify-content-center '>
-                            <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="card" >
-                                    <div className="card-body">
+                    <div className="col-12">
+                        <form onSubmit={handleSubmit(onSubmitData)}>
+                            <div className="hrms-card" style={{ padding: '22px 24px', borderRadius: '14px' }}>
+                                <div className="mb-3 pb-2" style={{ borderBottom: '1px solid #EEF2F6' }}>
+                                    <h6 className="mb-0" style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
+                                        Leave Application Details
+                                    </h6>
+                                    <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                                        Select employee, leave type, schedule dates, and enter reason
+                                    </div>
+                                </div>
 
-                                        <div className="row justify-content-center">
-                                            <div className="col-auto">
-                                                <div className="card shadow-sm custom-card">
-
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className='row col-12 col-md-12 '>
-
-                                            <div className='col-md-6 '>
-                                                <div className="row">
-                                                    {/* Employee Name */}
-                                                    <div className="col-md-6 col-12 mb-4">
-                                                        <label htmlFor="employeeName" className="form-label fw-semibold">
-                                                            Employee Name<span className="text-danger ms-1"></span>
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <select
-                                                                id="employeeName"
-                                                                className="form-control ps-2 p-2"
-                                                                autoComplete="off"
-                                                                // disabled
-                                                                {...register(AstroInputTypesEnum.EMPLOYEE, {
-                                                                    required: "Select employee",
-                                                                })}
-                                                                onChange={(e) => {
-
-                                                                    resetField(AstroInputTypesEnum.LEAVE_TYPE);
-                                                                    resetField(AstroInputTypesEnum.LEAVE_DAY);
-                                                                    resetField(AstroInputTypesEnum.HALF_DAY_TYPE);
-                                                                    resetField(AstroInputTypesEnum.REASON);
-                                                                    resetField(AstroInputTypesEnum.SELECTED_LEAVE_DATES);
-
-                                                                    const selectedId = e.target.value;
-                                                                    const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
-                                                                    setSelectedEmployee(selectedObj || null);
-                                                                    setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj?.employee_id || "");
-                                                                }}
-                                                            >
-                                                                <option value="">Select employee</option>
-                                                                {selectOptionCustomer(customerList)}
-                                                            </select>
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
-                                                        </label>
-                                                    </div>
-
-                                                    {/* Employee ID */}
-                                                    <div className="col-md-6 col-12 mb-4">
-                                                        <label htmlFor="employeeId" className="form-label fw-semibold">
-                                                            Employee ID<span className="text-danger ms-1"></span>
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <input
-                                                                id="employeeId"
-                                                                name={AstroInputTypesEnum.EMPLOYEE_ID}
-                                                                type="text"
-                                                                className="form-control ps-2"
-                                                                placeholder="Enter employee id"
-                                                                autoComplete="off"
-                                                                disabled
-                                                                {...register(AstroInputTypesEnum.EMPLOYEE_ID, {
-                                                                    required: "Enter employee id",
-                                                                })}
-                                                                onChange={(e) =>
-                                                                    handleInputChange(AstroInputTypesEnum.EMPLOYEE_ID, e.target.value)
-                                                                }
-                                                            />
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors[AstroInputTypesEnum.EMPLOYEE_ID]?.message}
-                                                        </label>
-                                                    </div>
-
-                                                </div>
-
-                                                <div className="mb-4">
-                                                    <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                        Leave Type<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="payment_status"
-                                                            className="form-control ps-2"
-                                                            autoComplete="off"
-                                                            style={{ fontWeight: '600' }}
-                                                            {...register(AstroInputTypesEnum.LEAVE_TYPE, {
-                                                                required: "Select leave type",
-                                                                // onChange: (e) => handleLeaveTypeChange(e),
-                                                            })}
+                                <div className="row g-3">
+                                    <div className="col-md-6">
+                                        <div className="row g-3">
+                                            {/* Employee Name */}
+                                            <div className="col-md-6 col-12">
+                                                <label htmlFor="employeeName" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                    Employee Name<span className="text-danger ms-1">*</span>
+                                                </label>
+                                                <Controller
+                                                    name={AstroInputTypesEnum.EMPLOYEE}
+                                                    control={control}
+                                                    rules={{ required: "Select employee" }}
+                                                    render={({ field }) => (
+                                                        <ThemeSelect
+                                                            id="employeeName"
+                                                            name={field.name}
+                                                            value={field.value ?? ''}
+                                                            onBlur={field.onBlur}
+                                                            placeholder="Select employee"
+                                                            isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
                                                             onChange={(e) => {
-                                                                // resetField(AstroInputTypesEnum.LEAVE_TYPE);
+                                                                field.onChange(e);
+                                                                resetField(AstroInputTypesEnum.LEAVE_TYPE);
                                                                 resetField(AstroInputTypesEnum.LEAVE_DAY);
                                                                 resetField(AstroInputTypesEnum.HALF_DAY_TYPE);
                                                                 resetField(AstroInputTypesEnum.REASON);
                                                                 resetField(AstroInputTypesEnum.SELECTED_LEAVE_DATES);
-                                                                // const selectedId = e.target.value;
-                                                                // const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
-                                                                // setSelectedEmployee(selectedObj || null);
-                                                                // setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj?.employee_id || "");
+
+                                                                const selectedId = e.target.value;
+                                                                const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
+                                                                setSelectedEmployee(selectedObj || null);
+                                                                setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj?.employee_id || "");
                                                             }}
                                                         >
-                                                            {selectOption(LEAVE_TYPE_LIST)}
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.LEAVE_TYPE]?.message}
-                                                    </label>
-                                                </div>
-
-                                                <div className="mb-4">
-                                                    <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                        Leave Day<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="payment_status"
-                                                            className="form-control ps-2"
-                                                            autoComplete="off"
-                                                            style={{ fontWeight: '600' }}
-                                                            {...register(AstroInputTypesEnum.LEAVE_DAY, {
-                                                                required: "Select leave day",
-                                                                // onChange: (e) => changeStatusFunction(e.target.value),
-                                                            })}
-                                                        >
-                                                            {selectOption(LEAVE_DAY)}
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.LEAVE_DAY]?.message}
-                                                    </label>
-                                                </div>
-                                                {
-                                                    watch(AstroInputTypesEnum.LEAVE_DAY) === "half" &&
-                                                    <div className="mb-4">
-                                                        <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                            Half Day Type<span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <div className="input-group border rounded-1">
-                                                            <select
-                                                                id="payment_status"
-                                                                className="form-control ps-2"
-                                                                autoComplete="off"
-                                                                style={{ fontWeight: '600' }}
-                                                                {...register(AstroInputTypesEnum.HALF_DAY_TYPE, {
-                                                                    required: "Select leave day",
-                                                                    // onChange: (e) => changeStatusFunction(e.target.value),
-                                                                })}
-                                                            >
-                                                                {selectOption(HALF_DAY_TYPE)}
-                                                            </select>
-                                                        </div>
-                                                        <label className="errorc ps-1 pt-1">
-                                                            {errors[AstroInputTypesEnum.HALF_DAY_TYPE]?.message}
-                                                        </label>
-                                                    </div>
-                                                }
+                                                            <option value="">Select employee</option>
+                                                            {selectOptionCustomer(customerList)}
+                                                        </ThemeSelect>
+                                                    )}
+                                                />
+                                                {errors[AstroInputTypesEnum.EMPLOYEE]?.message && (
+                                                    <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.EMPLOYEE]?.message}</div>
+                                                )}
                                             </div>
 
-                                            <div className='col-md-6'>
+                                            {/* Employee ID */}
+                                            <div className="col-md-6 col-12">
+                                                <label htmlFor="employeeId" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                    Employee ID
+                                                </label>
+                                                <input
+                                                    id="employeeId"
+                                                    name={AstroInputTypesEnum.EMPLOYEE_ID}
+                                                    type="text"
+                                                    className="form-control"
+                                                    placeholder="Auto-filled ID"
+                                                    autoComplete="off"
+                                                    disabled
+                                                    style={{ height: '42px', borderRadius: '10px', borderColor: '#E2E8F0', backgroundColor: '#F8FAFC', fontSize: '13px' }}
+                                                    {...register(AstroInputTypesEnum.EMPLOYEE_ID, {
+                                                        required: "Enter employee id",
+                                                    })}
+                                                    onChange={(e) =>
+                                                        handleInputChange(AstroInputTypesEnum.EMPLOYEE_ID, e.target.value)
+                                                    }
+                                                />
+                                                {errors[AstroInputTypesEnum.EMPLOYEE_ID]?.message && (
+                                                    <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.EMPLOYEE_ID]?.message}</div>
+                                                )}
+                                            </div>
 
-                                                <div className="row mb-4 g-3"> {/* ✅ Bootstrap row with spacing */}
-                                                    <div className="col-12 col-md-6">
-                                                        <label htmlFor="dob1" className="form-label fw-semibold">
-                                                            Start Date <span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <DatePicker
-                                                            id="dob1"
-                                                            className="form-control custom-datepicker w-100"
-                                                            format={DateFormat?.DATE_FORMAT}
-                                                            value={selectedStartDate}
-                                                            onChange={(date) => setSelectedStartDate(date)}
-                                                            allowClear={false}
-                                                            picker="date"
-                                                        />
-                                                    </div>
-
-                                                    <div className="col-12 col-md-6">
-                                                        <label htmlFor="dob2" className="form-label fw-semibold">
-                                                            End Date <span className="text-danger ms-1">*</span>
-                                                        </label>
-                                                        <DatePicker
-                                                            id="dob2"
-                                                            className="form-control custom-datepicker w-100"
-                                                            format={DateFormat?.DATE_FORMAT}
-                                                            value={selectedEndDate}
-                                                            onChange={(date) => setSelectedEndDate(date)}
-                                                            allowClear={false}
-                                                            picker="date"
-                                                        />
-                                                    </div>
+                                            <div className="col-12">
+                                                <label htmlFor="payment_status" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                    Leave Type<span className="text-danger ms-1">*</span>
+                                                </label>
+                                                <Controller
+                                                    name={AstroInputTypesEnum.LEAVE_TYPE}
+                                                    control={control}
+                                                    rules={{ required: "Select leave type" }}
+                                                    render={({ field }) => (
+                                                        <ThemeSelect
+                                                            name={field.name}
+                                                            value={field.value ?? ''}
+                                                            onBlur={field.onBlur}
+                                                            placeholder="Select leave type"
+                                                            isInvalid={Boolean(errors[AstroInputTypesEnum.LEAVE_TYPE])}
+                                                            onChange={(e) => {
+                                                                field.onChange(e);
+                                                                resetField(AstroInputTypesEnum.LEAVE_DAY);
+                                                                    resetField(AstroInputTypesEnum.HALF_DAY_TYPE);
+                                                                    resetField(AstroInputTypesEnum.REASON);
+                                                                    resetField(AstroInputTypesEnum.SELECTED_LEAVE_DATES);
+                                                                }}
+                                                            >
+                                                                {selectOption(LEAVE_TYPE_LIST)}
+                                                            </ThemeSelect>
+                                                        )}
+                                                    />
+                                                    {errors[AstroInputTypesEnum.LEAVE_TYPE]?.message && (
+                                                        <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.LEAVE_TYPE]?.message}</div>
+                                                    )}
                                                 </div>
+
+                                                <div className="col-12">
+                                                    <label htmlFor="payment_status" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                        Leave Day<span className="text-danger ms-1">*</span>
+                                                    </label>
+                                                    <Controller
+                                                        name={AstroInputTypesEnum.LEAVE_DAY}
+                                                        control={control}
+                                                        rules={{ required: "Select leave day" }}
+                                                        render={({ field }) => (
+                                                            <ThemeSelect
+                                                                name={field.name}
+                                                                value={field.value ?? ''}
+                                                                onChange={field.onChange}
+                                                                onBlur={field.onBlur}
+                                                                placeholder="Select leave day"
+                                                                isInvalid={Boolean(errors[AstroInputTypesEnum.LEAVE_DAY])}
+                                                            >
+                                                                {selectOption(LEAVE_DAY)}
+                                                            </ThemeSelect>
+                                                        )}
+                                                    />
+                                                    {errors[AstroInputTypesEnum.LEAVE_DAY]?.message && (
+                                                        <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.LEAVE_DAY]?.message}</div>
+                                                    )}
+                                                </div>
+                                                {watch(AstroInputTypesEnum.LEAVE_DAY) === "half" && (
+                                                    <div className="col-12">
+                                                        <label htmlFor="payment_status" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                            Half Day Type<span className="text-danger ms-1">*</span>
+                                                        </label>
+                                                        <Controller
+                                                            name={AstroInputTypesEnum.HALF_DAY_TYPE}
+                                                            control={control}
+                                                            rules={{ required: "Select leave day" }}
+                                                            render={({ field }) => (
+                                                                <ThemeSelect
+                                                                    name={field.name}
+                                                                    value={field.value ?? ''}
+                                                                    onChange={field.onChange}
+                                                                    onBlur={field.onBlur}
+                                                                    placeholder="Select half day type"
+                                                                    isInvalid={Boolean(errors[AstroInputTypesEnum.HALF_DAY_TYPE])}
+                                                                >
+                                                                    {selectOption(HALF_DAY_TYPE)}
+                                                                </ThemeSelect>
+                                                            )}
+                                                        />
+                                                        {errors[AstroInputTypesEnum.HALF_DAY_TYPE]?.message && (
+                                                            <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.HALF_DAY_TYPE]?.message}</div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                    <div className="col-md-6">
+                                        <div className="row g-3">
+                                            <div className="col-12 col-sm-6">
+                                                <label htmlFor="dob1" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                    Start Date<span className="text-danger ms-1">*</span>
+                                                </label>
+                                                <DatePicker
+                                                    id="dob1"
+                                                    className="form-control custom-datepicker w-100"
+                                                    format={DateFormat?.DATE_FORMAT}
+                                                    value={selectedStartDate}
+                                                    onChange={(date) => setSelectedStartDate(date)}
+                                                    allowClear={false}
+                                                    picker="date"
+                                                    style={{ height: '42px', borderRadius: '10px', borderColor: '#E2E8F0' }}
+                                                />
+                                            </div>
+
+                                            <div className="col-12 col-sm-6">
+                                                <label htmlFor="dob2" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                    End Date<span className="text-danger ms-1">*</span>
+                                                </label>
+                                                <DatePicker
+                                                    id="dob2"
+                                                    className="form-control custom-datepicker w-100"
+                                                    format={DateFormat?.DATE_FORMAT}
+                                                    value={selectedEndDate}
+                                                    onChange={(date) => setSelectedEndDate(date)}
+                                                    allowClear={false}
+                                                    picker="date"
+                                                    style={{ height: '42px', borderRadius: '10px', borderColor: '#E2E8F0' }}
+                                                />
+                                            </div>
 
                                                 {/* {
                                                     watch(AstroInputTypesEnum.LEAVE_DAY) && (watch(AstroInputTypesEnum.LEAVE_TYPE) == "casual" || watch(AstroInputTypesEnum.LEAVE_TYPE) == "compoff") &&
@@ -494,12 +488,11 @@ export default function AddCustomer() {
                                                     </div>
                                                 } */}
 
-                                                {
-                                                    watch(AstroInputTypesEnum.LEAVE_DAY) && (watch(AstroInputTypesEnum.LEAVE_TYPE) == "casual" || watch(AstroInputTypesEnum.LEAVE_TYPE) == "compoff") && (
-                                                        <div className="mb-2">
-                                                            <label htmlFor="interest_type" className="form-label fw-semibold">
-                                                                Select Leave Date<span className="text-danger ms-1">*</span>
-                                                            </label>
+                                                {watch(AstroInputTypesEnum.LEAVE_DAY) && (watch(AstroInputTypesEnum.LEAVE_TYPE) == "casual" || watch(AstroInputTypesEnum.LEAVE_TYPE) == "compoff") && (
+                                                    <div className="col-12">
+                                                        <label htmlFor="interest_type" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                            Select Leave Date<span className="text-danger ms-1">*</span>
+                                                        </label>
 
                                                             <Controller
                                                                 name={AstroInputTypesEnum.SELECTED_LEAVE_DATES}
@@ -581,50 +574,41 @@ export default function AddCustomer() {
                                                     )
                                                 }
 
-                                                <div className="mb-4">
-                                                    <label htmlFor="product_name" className="form-label fw-semibold">
-                                                        Leave Reason <span className="text-danger ms-1">*</span>
+                                                <div className="col-12">
+                                                    <label htmlFor="product_name" className="form-label" style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                        Leave Reason<span className="text-danger ms-1">*</span>
                                                     </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <textarea
-                                                            className="form-control ps-2"
-                                                            placeholder="Enter leave reason"
-                                                            rows={4}
-                                                            autoComplete="off"
-                                                            {...register(
+                                                    <textarea
+                                                        className="form-control"
+                                                        placeholder="Enter leave reason"
+                                                        rows={4}
+                                                        autoComplete="off"
+                                                        style={{ borderRadius: '10px', borderColor: '#E2E8F0', fontSize: '13px' }}
+                                                        {...register(
+                                                            AstroInputTypesEnum.REASON,
+                                                            textInputValidation(
                                                                 AstroInputTypesEnum.REASON,
-                                                                textInputValidation(
-                                                                    AstroInputTypesEnum.REASON,
-                                                                    Language('Enter leave reason')
-                                                                )
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.REASON]?.message}
-                                                    </label>
+                                                                Language('Enter leave reason')
+                                                            )
+                                                        )}
+                                                    />
+                                                    {errors[AstroInputTypesEnum.REASON]?.message && (
+                                                        <div className="errorc ps-1 pt-1">{errors[AstroInputTypesEnum.REASON]?.message}</div>
+                                                    )}
                                                 </div>
-
-                                            </div>
-
-                                            <div className="modal-footer justify-content-center mb-3">
-                                                <button type='button' className="btn btn-danger m-2" onClick={() => { navigation(PATHS.LEAVE_LIST) }}>Cancel</button>
-                                                <button type='submit' className="btn btn-primary" >Submit</button>
-                                            </div>
-
                                         </div>
                                     </div>
                                 </div>
-                            </form>
 
-                        </div>
-
-
+                                <div className="d-flex justify-content-end align-items-center pt-3 mt-4" style={{ borderTop: '1px solid #EEF2F6', gap: '10px' }}>
+                                    <button type="button" className="btn btn-light" style={{ height: '40px', minWidth: '100px', borderRadius: '10px', fontSize: '13px', fontWeight: 600 }} onClick={() => { navigation(PATHS.LEAVE_LIST) }}>Cancel</button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '40px', minWidth: '140px', borderRadius: '10px', fontSize: '13px', fontWeight: 600 }}>Submit Leave</button>
+                                </div>
+                            </div>
+                        </form>
                     </div>
-
-
                 </div>
-            </div >
+            </div>
         </>
     )
 }

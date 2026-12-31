@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react'
+﻿import React, { useState, useEffect, useRef } from 'react'
 import Swal from 'sweetalert2'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import BackLink from '../../components/ui/BackLink';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
 import Footer from '../../layout/Footer';
@@ -9,15 +11,13 @@ import { Language, TOAST_ERROR, TOAST_SUCCESS, allowLettersAndSpaces } from '../
 import { addAttendance, addEmployeeLeaves, AddUser, CustomerDetails, departnmentList, EditUser, } from '../../utils/api.services';
 import SubNavbar from '../../layout/SubNavbar';
 import categoryImage from '../../assets/Images/Group 48096953.png'
-import { uploadImageOnAWS } from '../../utils/aws.service';
 import Constatnt, { AwsFolder, Codes } from '../../config/constant';
-import { SketchPicker } from 'react-color';
 import { formatDate, formatDateDyjs, getBreakMinutes, getCommaSeparatedNames, getFileNameFromUrl, getWorkingHours, handelInputText, selectOption, selectOptionCustomer, textInputValidation, textValidation } from '../../config/commonFunction';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, HALF_DAY_TYPE, InputRegex, InputTypesEnum, LEAVE_DAY, LEAVE_TYPE_LIST, TimeFormat } from '../../config/commonVariable';
 import { useDispatch, useSelector } from 'react-redux';
 import { getCustomerListThunk, setLoader } from '../../Store/slices/MasterSlice';
 import { LazyLoadImage } from "react-lazy-load-image-component";
-import CountryMobileNumber from '../../pages/CommonPages/CountryMobileNumber';
+import CountryMobileNumber from '../../legacy_pages/CommonPages/CountryMobileNumber';
 import Spinner from '../../component/Spinner';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
@@ -247,6 +247,7 @@ export default function AddCustomer() {
         <>
             {<Spinner isActive={is_loding} message={'Please Wait'} />}
             <div className="container-fluid mw-100">
+                <BackLink to={PATHS.ATTENDANCE_LIST} label="Back to Attendance" />
                 <SubNavbar title={attendanceData ? 'Edit Attendance' : 'Add Attendance'} header={'Attendance List'} subHeaderOnlyView={attendanceData ? 'Edit Attendance' : 'Add Attendance'} />
                 <div className="row">
                     {
@@ -307,25 +308,31 @@ export default function AddCustomer() {
                                                     <label htmlFor="gender1" className="form-label fw-semibold">
                                                         Select Employee<span className="text-danger ms-1">*</span>
                                                     </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="gender1"
-                                                            className="form-control ps-2 p-2"
-                                                            autoComplete="nope"
-                                                            {...register(AstroInputTypesEnum.EMPLOYEE, {
-                                                                required: "Select employee",
-                                                            })}
-                                                            onChange={(e) => {
-                                                                const selectedId = e.target.value;
-                                                                const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
-                                                                setSelectedEmployee(selectedObj || null);
-                                                                setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj.employee_id)
-                                                            }}
-                                                        >
-                                                            <option value="">Select employee</option>
-                                                            {selectOptionCustomer(customerList)}
-                                                        </select>
-                                                    </div>
+                                                    <Controller
+                                                        name={AstroInputTypesEnum.EMPLOYEE}
+                                                        control={control}
+                                                        rules={{ required: "Select employee" }}
+                                                        render={({ field }) => (
+                                                            <ThemeSelect
+                                                                id="gender1"
+                                                                name={field.name}
+                                                                value={field.value ?? ''}
+                                                                onBlur={field.onBlur}
+                                                                placeholder="Select employee"
+                                                                isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
+                                                                onChange={(e) => {
+                                                                    field.onChange(e);
+                                                                    const selectedId = e.target.value;
+                                                                    const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
+                                                                    setSelectedEmployee(selectedObj || null);
+                                                                    setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj?.employee_id || '');
+                                                                }}
+                                                            >
+                                                                <option value="">Select employee</option>
+                                                                {selectOptionCustomer(customerList)}
+                                                            </ThemeSelect>
+                                                        )}
+                                                    />
                                                     <label className="errorc ps-1 pt-1">
                                                         {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
                                                     </label>
@@ -353,7 +360,7 @@ export default function AddCustomer() {
                                                                                 id={`breakIn-${index}`}
                                                                                 className="form-control custom-datepicker w-100"
                                                                                 picker="time"
-                                                                                format={TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT} z
+                                                                                format={TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT}
                                                                                 value={field.value ? dayjs(field.value, TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT) : null}
                                                                                 onChange={(time) =>
                                                                                     field.onChange(time ? dayjs(time).format(TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT) : null)

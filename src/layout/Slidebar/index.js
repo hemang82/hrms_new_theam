@@ -1,553 +1,430 @@
-import React, { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { TOAST_ERROR, TOAST_WARNING, TOAST_INFO, TOAST_SUCCESS, SWIT_SUCCESS, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_LOGOUT, logoutRedirection, Language, openModel, closeModel } from '../../config/commonFunction';
-import Constatnt, { PUBLIC_URL } from '../../config/constant';
-import * as API from '../../utils/api.services';
-import Header from '../Header';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import React, { useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { GiKnightBanner } from "react-icons/gi";
-import { FaRegCalendarAlt, FaRegNewspaper, FaStackExchange, FaUsers } from "react-icons/fa";
-import { TbBuildingBank, TbCalendarUser, TbCoinRupee, TbDashboardFilled, TbMoneybag } from "react-icons/tb";
-import { GrBlog, GrMoney, GrSettingsOption } from "react-icons/gr";
-import { RiCoupon3Line, RiScalesLine } from "react-icons/ri";
-import { PiFlagBannerFoldThin, PiSecurityCameraDuotone } from "react-icons/pi";
-import { FiUsers } from "react-icons/fi";
-import { TfiDashboard } from "react-icons/tfi";
-import { FaNimblr } from "react-icons/fa";
-import { BiCategory } from "react-icons/bi";
-import { RiSecurePaymentLine } from "react-icons/ri";
-import { MdOutlineContactMail, MdOutlineContactPhone, MdOutlineContentPaste, MdOutlineCoPresent, MdOutlineDateRange } from "react-icons/md";
-import { BsCalendarDate, BsCardHeading, BsPersonWorkspace } from "react-icons/bs";
-import { ModelName } from '../../config/commonVariable';
-import { FaMoneyBillTransfer } from "react-icons/fa6";
+import { FiUsers, FiChevronDown, FiLogOut, FiExternalLink, FiFolder, FiGrid } from 'react-icons/fi';
+import { TfiDashboard } from 'react-icons/tfi';
+import { TbBuildingBank } from 'react-icons/tb';
+import { GrMoney } from 'react-icons/gr';
+import { LuCalendarSync, LuCalendarOff, LuNotebookPen } from 'react-icons/lu';
+import { CgList } from 'react-icons/cg';
+import { PiSecurityCameraDuotone } from 'react-icons/pi';
+import dayjs from 'dayjs';
+import { logoutRedirection, openModel, closeModel, formatDateDyjs } from '../../config/commonFunction';
+import Constatnt from '../../config/constant';
+import BrandLogo from '../../components/ui/BrandLogo';
+import { DateFormat, EMPLOYEE_STATUS, ModelName } from '../../config/commonVariable';
 import Model from '../../component/Model';
-import { LogoutComponent } from '../../pages/CommonPages/CommonComponent';
-import { IoCalendarOutline, IoLogOutOutline } from "react-icons/io5";
-import { LuCalendarSync, LuHandCoins, LuNotebookPen } from "react-icons/lu";
-import { updateSlidebarToggle } from '../../Store/slices/MasterSlice';
+import { LogoutComponent } from '../../legacy_pages/CommonPages/CommonComponent';
+import {
+    STALE_MS,
+    getAssignTaskListThunk,
+    getBirthdayAndAnnivarsaryListThunk,
+    getCustomerListThunk,
+    getEmpLeaveBalanceListThunk,
+    getHolidayListThunk,
+    getListBankDetailsThunk,
+    getListDepartnmentThunk,
+    getListTicketThunk,
+    getlistLeavesRequestThunk,
+    getlistLeavesThunk,
+    getProjectListThunk,
+    getSalaryListThunk,
+    getSaturdayListThunk,
+    updateSlidebarToggle,
+} from '../../Store/slices/MasterSlice';
 import { PATHS } from '../../Router/PATHS';
-import { FcLeave } from "react-icons/fc";
-import { CiCalendarDate } from "react-icons/ci";
-import { CgList } from "react-icons/cg";
-import { LiaBirthdayCakeSolid } from "react-icons/lia";
-import { GoProjectSymlink } from 'react-icons/go';
 
 const Slidebar = () => {
+    const navigate = useNavigate();
+    const dispatch = useDispatch();
+    const location = useLocation();
 
-    let navigate = useNavigate();
-    let dispatch = useDispatch();
-    let location = useLocation();
+    const path = '/' + location?.pathname?.split('/')?.[1];
+    const { customModel, slidebarToggle, lastFetched, loadingByKey } = useSelector((state) => state.masterslice);
 
-    let path = '/' + location?.pathname?.split('/')?.[1]
-    const { customModel } = useSelector((state) => state.masterslice);
-    const { slidebarToggle } = useSelector((state) => state.masterslice);
+    // Silent hover prefetch with 15s cooldown — instant page transitions without API spam
+    const prefetchIfStale = (key, thunk, payload = {}) => {
+        const last = lastFetched?.[key] || 0;
+        if (loadingByKey?.[key] > 0 || Date.now() - last < STALE_MS) return;
+        dispatch(thunk(payload));
+    };
 
-    const [hideSpans, setHideSpans] = useState(true);
-    var AdminData = JSON.parse(localStorage.getItem(Constatnt.AUTH_KEY));
-    console.log('AdminData', AdminData?.role);
-    const [isActive, setIsActive] = useState(false);
+    const activeReq = { emp_leave_company: EMPLOYEE_STATUS[0]?.key };
 
-    const handleClick = () => {
-        setIsActive(!isActive);
-    }
+    const adminData = useMemo(() => {
+        try {
+            return JSON.parse(localStorage.getItem(Constatnt.AUTH_KEY) || '{}');
+        } catch {
+            return {};
+        }
+    }, []);
 
-    const [expanded, setExpanded] = useState(false);
-    // const [slidebarToggle, setIs_toggle] = useState(true);
-    const [toggletype, setTogalType] = useState("full");
+    const adminName = adminData?.name || adminData?.firstname || 'Admin User';
+    const adminEmail = adminData?.email || 'admin@tracewave.com';
+    const adminInitials = adminName
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((p) => p[0].toUpperCase())
+        .join('');
 
-    // const toggleMenu = (menuName) => {
-    //     setExpanded((prev) => ({
-    //         ...prev,
-    //         [menuName]: !prev[menuName],
-    //     }));
-    // };
+    const [expanded, setExpanded] = useState({
+        project: [PATHS.LIST_PROJECT, PATHS.LIST_ASSIGN_TASK, PATHS.LIST_TICKET].includes(path),
+        leave: [PATHS.LEAVE_LIST, PATHS.LEAVE_REQUEST_LIST, PATHS.LEAVE_BALANCE_LIST].includes(path),
+        others: [PATHS.HOLIDAYS_LIST, PATHS.LIST_BIRTHDAY, PATHS.SATERDAY_LIST].includes(path),
+    });
 
     const toggleMenu = (menuName) => {
-        setExpanded((prev) => {
-            const newState = Object.keys(prev).reduce((acc, key) => {
-                acc[key] = false; // close all menus
+        setExpanded((prev) => ({
+            ...Object.keys(prev).reduce((acc, key) => {
+                acc[key] = false;
                 return acc;
-            }, {});
-            newState[menuName] = !prev[menuName]; // toggle clicked menu
-            return newState;
-        });
+            }, {}),
+            [menuName]: !prev[menuName],
+        }));
     };
 
     const handleLogout = (is_true) => {
         if (is_true) {
-            closeModel(dispatch)
+            closeModel(dispatch);
             logoutRedirection();
-            navigate('/login')
+            navigate('/login');
         }
     };
 
     const btnClick = () => {
-        const body = document.querySelector("body");
+        const body = document.querySelector('body');
         if (body) {
-            body.setAttribute("data-sidebartype", slidebarToggle ? "mini-sidebar" : "full");
+            body.setAttribute('data-sidebartype', slidebarToggle ? 'mini-sidebar' : 'full');
         }
-        const screenWidth = window.innerWidth;
-        if (screenWidth <= 992) {
-            const leftSideMenu = document.getElementById("left_side_menu_id");
-            if (leftSideMenu) {
-                leftSideMenu.style.display = slidebarToggle ? "none" : "block";
-            }
+        if (typeof window !== 'undefined' && window.innerWidth <= 991) {
+            const leftSideMenu = document.querySelector('.left-sidebar');
+            const backdrop = document.querySelector('.hrms-sidebar-backdrop');
+            leftSideMenu?.classList.remove('show-sidebar');
+            backdrop?.classList.remove('open');
         }
     };
 
     return (
         <>
-            {/* <div className="page-wrapper" id="main-wrapper" data-layout="vertical" data-navbarbg="skin6" data-sidebartype="full" data-sidebar-position="fixed" data-header-position="fixed"> */}
-            {/* Sidebar Start */}
-            <aside className="left-sidebar">
-                {/* Sidebar scroll*/}
-                <div>
-                    <div className="brand-logo d-flex align-items-center justify-content-between mb-2">
-
-                        {/* {
-                            !slidebarToggle ?
-                                <> <img
-                                    src={PUBLIC_URL + "/dist/images/logos/true_pay_icon.png"}
-                                    className="dark-logo ms-4 noLogoShowing2"
-                                    width={50}
-                                    height={40}
-                                    alt="Mini Logo"
-                                />
-                                    <Link to={'/'} className="text-nowrap logo-img text-center d-flex ms-0 m-2 noLogoShowing">
-                                        <img src={Constatnt?.APP_LOGO} className="dark-logo m-2" width={140} height={40} alt />
-                                    </Link>
-                                </> :
-                                <Link to={'/'} className="text-nowrap logo-img text-center d-flex m-2 ms-5">
-                                    <img src={Constatnt?.APP_LOGO} className="dark-logo m-2" width={140} height={40} alt />
-                                </Link>
-                        } */}
-
-                        {/* <Link to={'/'} className="text-nowrap logo-img text-center d-flex m-2 ms-3 ">
-                            <img src={Constatnt?.APP_LOGO} className="dark-logo m-2" width={200} height={60} alt />
-                        </Link> */}
-
-                        <Link to={'/'} className="text-nowrap logo-img text-center d-flex ms-sm-1 me-sm-0  m-lg-2 ms-lg-3 ">
-                            <img src={Constatnt?.APP_LOGO} className="dark-logo m-2" width={200} height={60} alt />
+            <aside className="left-sidebar hrms-sidebar" style={{ width: '224px' }}>
+                <div className="d-flex flex-column h-100">
+                    {/* Crisp Vector Wordmark + Original Tracewave Mark */}
+                    <div
+                        className="brand-logo d-flex align-items-center justify-content-between"
+                        style={{ height: '72px', padding: '0 14px', borderBottom: '1px solid #EEF2F6', flexShrink: 0 }}
+                    >
+                        <Link to="/" className="text-nowrap logo-img d-flex align-items-center text-decoration-none">
+                            <BrandLogo size="sm" />
                         </Link>
-                        {/* <img src={PUBLIC_URL + "/dist/images/Group 25.png"} className="dark-logo p-2 m-2 " width={200} alt /> */}
-                        {/* <img src={PUBLIC_URL + "/dist/images/logos/light-logo.svg"} className="light-logo" width={180} alt /> */}
-                        {/* </Link> */}
-                        {/* <Link to={'/'} className="text-nowrap logo-img text-center d-flex header_logo">
-                            <img src={PUBLIC_URL + "/dist/images/logo.svg"} className="dark-logo p-2 m-2 " width={60} alt />
-                        </Link> */}
-
-                        {/* <div className="close-btn d-lg-none d-block sidebartoggler cursor-pointer" id="sidebarCollapse"
-                            onClick={() => {
-                                const newToggle = !is_toggle;
-                                btnClick(newToggle);
-                                setIs_toggle(newToggle);
-                            }}>
-                            <i className="ti ti-x fs-8 text-muted" />
-                        </div> */}
-
                         <div
-                            className="close-btn d-lg-none d-block sidebartoggler cursor-pointer "
+                            className="close-btn d-lg-none d-block sidebartoggler cursor-pointer"
                             id="sidebarCollapse"
                             onClick={() => {
-                                // const newToggle = !slidebarToggle;
-                                // btnClick(newToggle);
-                                // setIs_toggle(newToggle);
-                                btnClick(!slidebarToggle);
+                                btnClick();
                                 dispatch(updateSlidebarToggle(!slidebarToggle));
-                                // updateSlidebarToggle(!slidebarToggle)
                             }}
                         >
-                            <i className="ti ti-x fs-8 text-muted me-3" />
+                            <i className="ti ti-x fs-7 text-muted" />
                         </div>
                     </div>
 
-                    <nav className="sidebar-nav scroll-sidebar" data-simplebar>
-                        <ul id="sidebarnav">
-                            <li className={`sidebar-item ${path === "/dashboard" || path === "/" ? "selected" : ""}`}
-                                onClick={() => toggleMenu('/dashboard')}
-                            >
-                                <Link to={'/dashboard'} className={`sidebar-link ${path === "/dashboard" || path === "/" ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <TfiDashboard style={{ fontSize: '1.2rem' }} />
-                                    </span>
+                    {/* Grouped Navigation */}
+                    <nav className="sidebar-nav scroll-sidebar flex-grow-1" style={{ padding: '12px 10px', overflowY: 'auto' }} data-simplebar>
+                        <ul id="sidebarnav" className="list-unstyled mb-0">
+                            <li className="hrms-nav-group-label">Overview</li>
+                            <li className={`sidebar-item ${path === '/dashboard' || path === '/' ? 'selected' : ''}`}>
+                                <Link to="/dashboard" className={`sidebar-link ${path === '/dashboard' || path === '/' ? 'active' : ''}`}>
+                                    <TfiDashboard size={16} />
                                     <span className="hide-menu">Dashboard</span>
                                 </Link>
                             </li>
 
-                            <li className={`sidebar-item ${path === "/user_list" ? "selected" : ""}`}
-                                onClick={() => toggleMenu('/user_list')}
-                            >
-                                <Link to={'/user_list'} className={`sidebar-link ${path === "/user_list" ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <FiUsers style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Employee</span>
+                            <li className="hrms-nav-group-label">People</li>
+                            <li className={`sidebar-item ${path === '/user_list' ? 'selected' : ''}`}>
+                                <Link
+                                    to="/user_list"
+                                    className={`sidebar-link ${path === '/user_list' ? 'active' : ''}`}
+                                    onMouseEnter={() => prefetchIfStale('customerList', getCustomerListThunk, activeReq)}
+                                >
+                                    <FiUsers size={16} />
+                                    <span className="hide-menu">Employees</span>
                                 </Link>
                             </li>
 
-                            <li className={`sidebar-item ${path === PATHS.ATTENDANCE_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.ATTENDANCE_LIST)}
-                            >
-                                <Link to={PATHS.ATTENDANCE_LIST} className={`sidebar-link ${path === PATHS.ATTENDANCE_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <LuCalendarSync style={{ fontSize: '1.2rem' }} />
-                                    </span>
+                            <li className="hrms-nav-group-label">Time &amp; Payroll</li>
+                            <li className={`sidebar-item ${path === PATHS.ATTENDANCE_LIST ? 'selected' : ''}`}>
+                                <Link to={PATHS.ATTENDANCE_LIST} className={`sidebar-link ${path === PATHS.ATTENDANCE_LIST ? 'active' : ''}`}>
+                                    <LuCalendarSync size={16} />
                                     <span className="hide-menu">Attendance</span>
                                 </Link>
                             </li>
-
-                            <li className={`sidebar-item ${path === PATHS.LIST_DAILY_WORK_UPDATE ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.LIST_DAILY_WORK_UPDATE)}
-                            >
-                                <Link to={PATHS.LIST_DAILY_WORK_UPDATE} className={`sidebar-link ${path === PATHS.LIST_DAILY_WORK_UPDATE ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <LuNotebookPen style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Daily Work Update</span>
+                            <li className={`sidebar-item ${path === PATHS.SALARY_LIST ? 'selected' : ''}`}>
+                                <Link
+                                    to={PATHS.SALARY_LIST}
+                                    className={`sidebar-link ${path === PATHS.SALARY_LIST ? 'active' : ''}`}
+                                    onMouseEnter={() =>
+                                        prefetchIfStale('salaryList', getSalaryListThunk, {
+                                            month: formatDateDyjs(dayjs().subtract(1, 'month'), 'MM') || null,
+                                            year: formatDateDyjs(dayjs().subtract(1, 'month'), 'YYYY') || null,
+                                            emp_leave_company: '0',
+                                        })
+                                    }
+                                >
+                                    <GrMoney size={16} />
+                                    <span className="hide-menu">Salary</span>
                                 </Link>
                             </li>
-
-                            <li className={`sidebar-item ${path === PATHS.LIST_PROJECT || path === PATHS.LIST_ASSIGN_TASK || path === PATHS.LIST_TICKET ? "selected" : ""}`} >
+                            <li className={`sidebar-item ${[PATHS.LEAVE_LIST, PATHS.ADD_LEAVE, PATHS.LEAVE_REQUEST_LIST, PATHS.LEAVE_BALANCE_LIST].includes(path) ? 'selected' : ''}`}>
                                 <div
-                                    className={`sidebar-link has-arrow ${expanded["project"] ? "active" : ""}`}
+                                    className="sidebar-link hrms-nav-parent d-flex align-items-center justify-content-between"
                                     role="button"
-                                    aria-expanded={expanded["project"] ? "true" : "false"}
-                                    onClick={() => toggleMenu("project")}
+                                    aria-expanded={expanded.leave ? 'true' : 'false'}
+                                    onClick={() => toggleMenu('leave')}
                                 >
-                                    <span>
-                                        <GoProjectSymlink style={{ fontSize: "1.2rem" }} />
+                                    <span className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                        <LuCalendarOff size={16} />
+                                        <span className="hide-menu">Leave</span>
                                     </span>
-                                    <span className="hide-menu">Project</span>
+                                    <FiChevronDown size={14} style={{ transform: expanded.leave ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
                                 </div>
-
-                                <ul className={`collapse first-level ${expanded["project"] ? "show" : ""}`}
-                                    aria-expanded={expanded["project"] ? "true" : "false"}
-                                >
-
-                                    <li className="sidebar-item">
-                                        <Link
-                                            to={PATHS.LIST_PROJECT}
-                                            className={`sidebar-link ${path === PATHS.LIST_PROJECT ? "active" : ""
-                                                }`}
-                                        >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
-                                            <span className="hide-menu">Project List</span>
-                                        </Link>
-                                    </li>
-
-                                    <li className="sidebar-item">
-                                        <Link
-                                            to={PATHS.LIST_ASSIGN_TASK}
-                                            className={`sidebar-link ${path === PATHS.LIST_ASSIGN_TASK ? "active" : ""
-                                                }`}
-                                        >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
-                                            <span className="hide-menu">Assign Task</span>
-                                        </Link>
-                                    </li>
-                                    <li className="sidebar-item">
-                                        <Link
-                                            to={PATHS.LIST_TICKET}
-                                            className={`sidebar-link ${path === PATHS.LIST_TICKET ? "active" : ""
-                                                }`}
-                                        >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
-                                            <span className="hide-menu">Tickets</span>
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS.LEAVE_LIST || path === PATHS.LEAVE_REQUEST_LIST || path === PATHS.LEAVE_BALANCE_LIST ? "selected" : ""}`} >
-                                <div
-                                    className={`sidebar-link has-arrow ${expanded["leave"] ? "active" : ""}`}
-                                    role="button"
-                                    aria-expanded={expanded["leave"] ? "true" : "false"}
-                                    onClick={() => toggleMenu("leave")}
-                                >
-                                    <span>
-                                        <MdOutlineCoPresent style={{ fontSize: "1.2rem" }} />
-                                    </span>
-                                    <span className="hide-menu">Leave </span>
-                                </div>
-
-                                <ul className={`collapse first-level ${expanded["leave"] ? "show" : ""}`}
-                                    aria-expanded={expanded["leave"] ? "true" : "false"}
-                                >
-
+                                <ul className={`collapse first-level list-unstyled ps-3 ${expanded.leave ? 'show' : ''}`}>
                                     <li className="sidebar-item">
                                         <Link
                                             to={PATHS.LEAVE_LIST}
-                                            className={`sidebar-link ${path === PATHS.LEAVE_LIST ? "active" : ""}`}
+                                            className={`sidebar-link ${path === PATHS.LEAVE_LIST ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('leaveList', getlistLeavesThunk, activeReq)}
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
                                             <span className="hide-menu">Leave List</span>
                                         </Link>
                                     </li>
-
                                     <li className="sidebar-item">
                                         <Link
                                             to={PATHS.LEAVE_REQUEST_LIST}
-                                            className={`sidebar-link ${path === PATHS.LEAVE_REQUEST_LIST ? "active" : ""
-                                                }`}
+                                            className={`sidebar-link ${path === PATHS.LEAVE_REQUEST_LIST ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('leaveRequestList', getlistLeavesRequestThunk, { action: 'admin' })}
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
                                             <span className="hide-menu">Comp Off Requests</span>
                                         </Link>
                                     </li>
                                     <li className="sidebar-item">
                                         <Link
                                             to={PATHS.LEAVE_BALANCE_LIST}
-                                            className={`sidebar-link ${path === PATHS.LEAVE_BALANCE_LIST ? "active" : ""
-                                                }`}
+                                            className={`sidebar-link ${path === PATHS.LEAVE_BALANCE_LIST ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('empLeaveBalanceList', getEmpLeaveBalanceListThunk, activeReq)}
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
                                             <span className="hide-menu">Leave Balance</span>
                                         </Link>
                                     </li>
                                 </ul>
                             </li>
 
-                            <li className={`sidebar-item ${path === PATHS?.HOLIDAYS_LIST || path === PATHS?.LIST_BIRTHDAY || path === PATHS.SATERDAY_LIST ? "selected" : ""}`} >
+                            <li className="hrms-nav-group-label">Workspace</li>
+                            <li className={`sidebar-item ${[PATHS.LIST_PROJECT, PATHS.ADD_PROJECT, PATHS.EDIT_PROJECT, PATHS.LIST_ASSIGN_TASK, PATHS.ADD_ASSIGN_TASK, PATHS.EDIT_ASSIGN_TASK, PATHS.LIST_TICKET, PATHS.ADD_TICKET, PATHS.EDIT_TICKET].includes(path) ? 'selected' : ''}`}>
                                 <div
-                                    className={`sidebar-link has-arrow ${expanded["others"] ? "active" : ""}`}
+                                    className="sidebar-link hrms-nav-parent d-flex align-items-center justify-content-between"
                                     role="button"
-                                    aria-expanded={expanded["others"] ? "true" : "false"}
-                                    onClick={() => toggleMenu("others")}
+                                    aria-expanded={expanded.project ? 'true' : 'false'}
+                                    onClick={() => toggleMenu('project')}
                                 >
-                                    <span>
-                                        <GoProjectSymlink style={{ fontSize: "1.2rem" }} />
+                                    <span className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                        <FiFolder size={16} />
+                                        <span className="hide-menu">Project</span>
                                     </span>
-                                    <span className="hide-menu">Others</span>
+                                    <FiChevronDown size={14} style={{ transform: expanded.project ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
                                 </div>
-
-                                <ul className={`collapse first-level ${expanded["others"] ? "show" : ""}`}
-                                    aria-expanded={expanded["others"] ? "true" : "false"}
-                                >
+                                <ul className={`collapse first-level list-unstyled ps-3 ${expanded.project ? 'show' : ''}`}>
                                     <li className="sidebar-item">
                                         <Link
-                                            to={PATHS?.HOLIDAYS_LIST}
-                                            className={`sidebar-link ${path === PATHS?.HOLIDAYS_LIST ? "active" : ""
-                                                }`}
+                                            to={PATHS.LIST_PROJECT}
+                                            className={`sidebar-link ${path === PATHS.LIST_PROJECT ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('projectList', getProjectListThunk, {})}
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
+                                            <span className="hide-menu">Project List</span>
+                                        </Link>
+                                    </li>
+                                    <li className="sidebar-item">
+                                        <Link
+                                            to={PATHS.LIST_ASSIGN_TASK}
+                                            className={`sidebar-link ${path === PATHS.LIST_ASSIGN_TASK ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('assignTaskList', getAssignTaskListThunk, {})}
+                                        >
+                                            <span className="hide-menu">Assign Task</span>
+                                        </Link>
+                                    </li>
+                                    <li className="sidebar-item">
+                                        <Link
+                                            to={PATHS.LIST_TICKET}
+                                            className={`sidebar-link ${path === PATHS.LIST_TICKET ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('ticketList', getListTicketThunk, {})}
+                                        >
+                                            <span className="hide-menu">Tickets</span>
+                                        </Link>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li className={`sidebar-item ${path === PATHS.LIST_DAILY_WORK_UPDATE ? 'selected' : ''}`}>
+                                <Link to={PATHS.LIST_DAILY_WORK_UPDATE} className={`sidebar-link ${path === PATHS.LIST_DAILY_WORK_UPDATE ? 'active' : ''}`}>
+                                    <LuNotebookPen size={16} />
+                                    <span className="hide-menu">Daily Work Update</span>
+                                </Link>
+                            </li>
+                            <li className={`sidebar-item ${path === PATHS.DEPARTNMENT_LIST ? 'selected' : ''}`}>
+                                <Link
+                                    to={PATHS.DEPARTNMENT_LIST}
+                                    className={`sidebar-link ${path === PATHS.DEPARTNMENT_LIST ? 'active' : ''}`}
+                                    onMouseEnter={() => prefetchIfStale('departnmentList', getListDepartnmentThunk, {})}
+                                >
+                                    <CgList size={17} />
+                                    <span className="hide-menu">Department</span>
+                                </Link>
+                            </li>
+                            <li className={`sidebar-item ${path === PATHS.BANK_DETAILS_LIST ? 'selected' : ''}`}>
+                                <Link
+                                    to={PATHS.BANK_DETAILS_LIST}
+                                    className={`sidebar-link ${path === PATHS.BANK_DETAILS_LIST ? 'active' : ''}`}
+                                    onMouseEnter={() => prefetchIfStale('bankDetailsList', getListBankDetailsThunk, activeReq)}
+                                >
+                                    <TbBuildingBank size={17} />
+                                    <span className="hide-menu">Bank Details</span>
+                                </Link>
+                            </li>
+                            <li className={`sidebar-item ${[PATHS.HOLIDAYS_LIST, PATHS.LIST_BIRTHDAY, PATHS.SATERDAY_LIST].includes(path) ? 'selected' : ''}`}>
+                                <div
+                                    className="sidebar-link hrms-nav-parent d-flex align-items-center justify-content-between"
+                                    role="button"
+                                    aria-expanded={expanded.others ? 'true' : 'false'}
+                                    onClick={() => toggleMenu('others')}
+                                >
+                                    <span className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                        <FiGrid size={16} />
+                                        <span className="hide-menu">Others</span>
+                                    </span>
+                                    <FiChevronDown size={14} style={{ transform: expanded.others ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                                </div>
+                                <ul className={`collapse first-level list-unstyled ps-3 ${expanded.others ? 'show' : ''}`}>
+                                    <li className="sidebar-item">
+                                        <Link
+                                            to={PATHS.HOLIDAYS_LIST}
+                                            className={`sidebar-link ${path === PATHS.HOLIDAYS_LIST ? 'active' : ''}`}
+                                            onMouseEnter={() =>
+                                                prefetchIfStale('holidayList', getHolidayListThunk, {
+                                                    year: formatDateDyjs(dayjs(), DateFormat?.DATE_WEEK_NAME_FORMAT_YEAR),
+                                                })
+                                            }
+                                        >
                                             <span className="hide-menu">Holiday List</span>
                                         </Link>
                                     </li>
-
                                     <li className="sidebar-item">
                                         <Link
-                                            to={PATHS?.LIST_BIRTHDAY}
-                                            className={`sidebar-link ${path === PATHS?.LIST_BIRTHDAY ? "active" : ""
-                                                }`}
+                                            to={PATHS.LIST_BIRTHDAY}
+                                            className={`sidebar-link ${path === PATHS.LIST_BIRTHDAY ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('birthdayAndAnnivarsary', getBirthdayAndAnnivarsaryListThunk, { action: 'admin' })}
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
                                             <span className="hide-menu">Birthday List</span>
                                         </Link>
                                     </li>
-
                                     <li className="sidebar-item">
                                         <Link
                                             to={PATHS.SATERDAY_LIST}
-                                            className={`sidebar-link ${path === PATHS.SATERDAY_LIST ? "active" : ""
-                                                }`}
+                                            className={`sidebar-link ${path === PATHS.SATERDAY_LIST ? 'active' : ''}`}
+                                            onMouseEnter={() => prefetchIfStale('saturdayList', getSaturdayListThunk, { year: formatDateDyjs(dayjs(), 'YYYY') })}
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
                                             <span className="hide-menu">Saturday</span>
                                         </Link>
                                     </li>
-
                                     <li className="sidebar-item">
                                         <a
                                             href="https://hrmsserver.ipotrending.com/letterhead_generator.html"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="sidebar-link"
+                                            className="sidebar-link d-flex align-items-center justify-content-between"
                                         >
-                                            <div className="round-16 d-flex align-items-center justify-content-center">
-                                                <i className="ti ti-circle" />
-                                            </div>
                                             <span className="hide-menu">Letterhead</span>
+                                            <FiExternalLink size={12} />
                                         </a>
                                     </li>
                                 </ul>
                             </li>
-
-                            {/* <li className={`sidebar-item ${path === PATHS.LEAVE_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.LEAVE_LIST)}
-                            >
-                                <Link to={PATHS.LEAVE_LIST} className={`sidebar-link ${path === PATHS.LEAVE_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <MdOutlineCoPresent style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Leave</span>
-                                </Link>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS.LEAVE_REQUEST_LIST ? "selected" : ""}`}>
-                                <Link to={PATHS.LEAVE_REQUEST_LIST} className={`sidebar-link ${path === PATHS.LEAVE_REQUEST_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <TbCalendarUser style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Leave Request</span>
-                                </Link>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS.LEAVE_BALANCE_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.LEAVE_BALANCE_LIST)}
-                            >
-                                <Link to={PATHS.LEAVE_BALANCE_LIST} className={`sidebar-link ${path === PATHS.LEAVE_BALANCE_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <RiScalesLine style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Leave Balance</span>
-                                </Link>
-                            </li> */}
-
-                            <li className={`sidebar-item ${path === PATHS.SALARY_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.SALARY_LIST)}
-                            >
-                                <Link to={PATHS.SALARY_LIST} className={`sidebar-link ${path === PATHS.SALARY_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <GrMoney style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Salary</span>
-                                </Link>
-                            </li>
-
-                            {/* <li className={`sidebar-item ${path === PATHS?.HOLIDAYS_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS?.HOLIDAYS_LIST)}
-                            >
-                                <Link to={PATHS?.HOLIDAYS_LIST} className={`sidebar-link ${path === PATHS?.HOLIDAYS_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <IoCalendarOutline style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Holidays</span>
-                                </Link>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS?.LIST_BIRTHDAY ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS?.LIST_BIRTHDAY)}
-                            >
-                                <Link to={PATHS?.LIST_BIRTHDAY} className={`sidebar-link ${path === PATHS?.LIST_BIRTHDAY ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <LiaBirthdayCakeSolid style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Birthday</span>
-                                </Link>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS.SATERDAY_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.SATERDAY_LIST)}
-                            >
-                                <Link to={PATHS.SATERDAY_LIST} className={`sidebar-link ${path === PATHS.SATERDAY_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <MdOutlineDateRange style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Saturday</span>
-                                </Link>
-                            </li> */}
-
-                            <li className={`sidebar-item ${path === PATHS.BANK_DETAILS_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.BANK_DETAILS_LIST)}
-                            >
-                                <Link to={PATHS.BANK_DETAILS_LIST} className={`sidebar-link ${path === PATHS.BANK_DETAILS_LIST ? "active" : ""}`} aria-expanded="false">
-                                    <span>
-                                        <TbBuildingBank style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Bank Details</span>
-                                </Link>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS.DEPARTNMENT_LIST ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.DEPARTNMENT_LIST)}
-                            >
-                                <Link to={PATHS.DEPARTNMENT_LIST} className={`sidebar-link ${path === PATHS.DEPARTNMENT_LIST ? "active" : ""}`} aria-expanded="false"
-                                >
-                                    <span>
-                                        <CgList style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Department</span>
-                                </Link>
-                            </li>
-
-                            <li className={`sidebar-item ${path === PATHS.ADMIN_LOG ? "selected" : ""}`}
-                                onClick={() => toggleMenu(PATHS.ADMIN_LOG)}
-                            >
-                                <Link to={PATHS.ADMIN_LOG} className={`sidebar-link ${path === PATHS.ADMIN_LOG ? "active" : ""}`} aria-expanded="false"
-                                >
-                                    <span>
-                                        <PiSecurityCameraDuotone style={{ fontSize: '1.2rem' }} />
-                                    </span>
+                            <li className={`sidebar-item ${path === PATHS.ADMIN_LOG ? 'selected' : ''}`}>
+                                <Link to={PATHS.ADMIN_LOG} className={`sidebar-link ${path === PATHS.ADMIN_LOG ? 'active' : ''}`}>
+                                    <PiSecurityCameraDuotone size={17} />
                                     <span className="hide-menu">Admin Logs</span>
                                 </Link>
                             </li>
-
-                            {/* <li class="nav-small-cap">
-                                <i class="ti ti-dots nav-small-cap-icon fs-4"></i>
-                                <span class="hide-menu text-custom-theam">Project</span>
-                            </li> */}
-
-
-
-                            <li className={`sidebar-item  `} onClick={() => { openModel(dispatch, ModelName.LOGOUT_MODEL) }} style={{ cursor: 'pointer' }}>
-                                <Link className={`sidebar-link`} aria-expanded="false" >
-                                    <span>
-                                        <IoLogOutOutline style={{ fontSize: '1.2rem' }} />
-                                    </span>
-                                    <span className="hide-menu">Logout</span>
-                                </Link>
-                            </li>
-
                         </ul>
                     </nav>
 
-                    <div className="fixed-profile p-3 bg-light-secondary rounded sidebar-ad mt-3">
-                        <div className="hstack gap-3">
-                            <div className="john-img">
-                                <img src="../../dist/images/profile/user-1.jpg" className="rounded-circle" width={40} height={40} alt />
+                    {/* Full Clickable Admin User Card → Logout */}
+                    <div style={{ padding: '10px', borderTop: '1px solid #EEF2F6', flexShrink: 0 }}>
+                        <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label="Sign out"
+                            title="Click to sign out"
+                            onClick={() => openModel(dispatch, ModelName.LOGOUT_MODEL)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    openModel(dispatch, ModelName.LOGOUT_MODEL);
+                                }
+                            }}
+                            className="d-flex align-items-center hrms-sidebar-logout-card"
+                            style={{
+                                gap: '10px',
+                                padding: '10px',
+                                borderRadius: '12px',
+                                backgroundColor: '#F8FAFC',
+                                border: '1px solid #EEF2F6',
+                            }}
+                        >
+                            <div
+                                className="d-flex align-items-center justify-content-center rounded-circle"
+                                style={{
+                                    width: '34px',
+                                    height: '34px',
+                                    backgroundColor: '#1F7494',
+                                    color: '#FFFFFF',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    flexShrink: 0,
+                                }}
+                            >
+                                {adminInitials}
                             </div>
-                            <div className="john-title">
-                                <h6 className="mb-0 fs-4 fw-semibold">Mathew</h6>
-                                <span className="fs-2 text-dark">Designer</span>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                                <div className="text-truncate" style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', lineHeight: 1.2 }}>
+                                    {adminName}
+                                </div>
+                                <div className="text-truncate" style={{ fontSize: '11.5px', fontWeight: 500, color: '#475569' }}>
+                                    {adminEmail}
+                                </div>
                             </div>
-                            <button className="border-0 bg-transparent text-primary ms-auto" tabIndex={0} type="button" aria-label="logout" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="logout">
-                                <i className="ti ti-power fs-6" />
-                            </button>
+                            <span
+                                style={{
+                                    color: '#DC2626',
+                                    padding: '4px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <FiLogOut size={16} />
+                            </span>
                         </div>
                     </div>
-
                 </div>
             </aside>
 
-            {
-                customModel.isOpen && customModel?.modalType === ModelName.LOGOUT_MODEL && (
-                    <Model>
-                        <LogoutComponent onConfirm={handleLogout} />
-                    </Model >
-                )
-            }
+            {customModel.isOpen && customModel?.modalType === ModelName.LOGOUT_MODEL && (
+                <Model>
+                    <LogoutComponent onConfirm={handleLogout} />
+                </Model>
+            )}
         </>
-    )
-}
+    );
+};
 
-export default Slidebar
+export default Slidebar;

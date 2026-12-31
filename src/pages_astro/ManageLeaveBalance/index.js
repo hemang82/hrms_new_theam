@@ -1,21 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $ from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, approvedRejectLeaves, addEmployeeLeaves } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_FAILED, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getCustomerListThunk,  setLoader, updateLoanList,  getlistLeavesThunk, updateLeaveList, getEmpLeaveBalanceListThunk, updateLeaveBalanceList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getCustomerListThunk, setLoader, getlistLeavesThunk, updateLeaveList, getEmpLeaveBalanceListThunk, updateLeaveBalanceList } from '../../Store/slices/MasterSlice';
 import Constatnt, { AwsFolder, Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, formatDate, formatDateDyjs, formatIndianPrice, getFileNameFromUrl, getLoanStatusObject, openModel, selectOption, selectOptionCustomer, truncateWords } from '../../config/commonFunction';
@@ -24,13 +19,15 @@ import { DeleteComponent } from '../CommonPages/CommonComponent';
 import Pagination from '../../component/Pagination';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, InputRegex, LEAVE_TYPE_LIST, PAYMENT_STATUS, STATUS_COLORS } from '../../config/commonVariable';
 import { RiUserReceivedLine } from 'react-icons/ri';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import ThemeSelect from '../../components/ui/ThemeSelect';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ExecutiveFilterBar, { StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import 'dayjs/locale/en'; // or your locale
 import { IoAddCircleOutline } from 'react-icons/io5';
-import { uploadImageOnAWS } from '../../utils/aws.service';
 import { PATHS } from '../../Router/PATHS';
 import { BsQuestionOctagon } from 'react-icons/bs';
 
@@ -46,9 +43,10 @@ export default function ManageLeaveBalance() {
     const [checked, setChecked] = useState('');
     const [is_load, setis_load] = useState(false);
 
-    const { empLeaveBalanceList: { data: empLeaveBalanceList } } = useSelector((state) => state.masterslice);
-    const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
+    const { empLeaveBalanceList: { data: empLeaveBalanceList }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
+    const { customerList: { data: customerList } } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
+    const isBalanceLoading = (loadingByKey?.empLeaveBalanceList || 0) > 0;
 
     const { register, handleSubmit, setValue, clearErrors, reset, watch, trigger, control, formState: { errors } } = useForm();
 
@@ -115,7 +113,8 @@ export default function ManageLeaveBalance() {
 
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
+    const [first, setFirst] = useState(0);
     const [page, setPage] = useState(1);
 
     const [isCustom, setIsCustom] = useState(false);
@@ -129,17 +128,18 @@ export default function ManageLeaveBalance() {
 
 
     useEffect(() => {
-        const request = {
-            emp_leave_company: employeeStatus?.key,
-        };
-        if (empLeaveBalanceList?.length === 0) {
-            dispatch(getEmpLeaveBalanceListThunk(request))
+        const last = lastFetched?.empLeaveBalanceList || 0;
+        if (!empLeaveBalanceList || empLeaveBalanceList.length === 0 || Date.now() - last > STALE_MS) {
+            const request = {
+                emp_leave_company: employeeStatus?.key,
+            };
+            dispatch(getEmpLeaveBalanceListThunk(request));
         }
-        if (customerList?.length === 0) {
+        if (!customerList || customerList.length === 0) {
             dispatch(getCustomerListThunk({ emp_leave_company: EMPLOYEE_STATUS[0]?.key }));
         }
-        setSelectedOption({})
-    }, [])
+        setSelectedOption({});
+    }, []);
 
     // useEffect(() => {
     //     dispatch(setLoader(true));
@@ -243,11 +243,10 @@ export default function ManageLeaveBalance() {
                 reset()
                 TOAST_SUCCESS(response?.message);
                 closeLeaveModelFunc()
-                dispatch(getlistLeavesThunk({}))
-                dispatch(setLoader(true))
+                dispatch(setLoader(false))
             } else {
                 TOAST_ERROR(response?.message)
-                dispatch(setLoader(true))
+                dispatch(setLoader(false))
             }
         })
     }
@@ -404,248 +403,274 @@ export default function ManageLeaveBalance() {
                 <SubNavbar title={"Leave Balance List"} header={'Leave Balance List'} />
 
                 <div className="widget-content searchable-container list">
-
-                    <div className="card card-body p-3 mb-2">
-                        <div className="row">
-                            {/* Search Input */}
-                            <div className="col-12 col-md-6 col-lg-3 mb-3 mb-md-0">
-                                <div className="position-relative">
-                                    <input
-                                        type="text"
-                                        className="form-control product-search ps-5"
-                                        id="input-search"
-                                        placeholder="Search leave balance ..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
-                                </div>
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-6 mb-3 mb-md-0">
-                            </div>
-
-                            {/* Status Dropdown */}
-                            <div className="col-12 col-md-6 col-lg-1 mb-3 mb-md-0">
-                                <div className="btn-group w-100">
-                                    <button
-                                        type="button"
-                                        className="btn btn-info dropdown-toggle w-100"
-                                        data-bs-toggle="dropdown"
-                                        aria-haspopup="true"
-                                        aria-expanded="false"
-                                        style={{ height: '40px' }}
-                                    >
-                                        {employeeStatus?.value || 'Select Status'}
-                                    </button>
-                                    <ul className="dropdown-menu w-100 border">
-                                        {EMPLOYEE_STATUS?.map((option) => (
-                                            <li key={option.key}>
-                                                <a
-                                                    className="dropdown-item cursor_pointer text-black-50"
-                                                    onClick={() => {
-                                                        onChangeApiCalling(option)
-                                                        setEmployeeStatus(option)
-                                                    }}
-                                                >
-                                                    {option?.value}
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            {/* Add Employee Button */}
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <div className="d-flex justify-content-end">
-                                    <Link
-                                        // to="/user_list/add_user"
-                                        id="btn-add-contact"
-                                        className="btn btn-info d-flex align-items-center justify-content-center w-100 w-md-auto"
-                                        style={{ height: '40px' }}
-                                        onClick={() => { funcStatusChange() }}
-
-                                    >
-                                        <span className="me-1">
-                                            <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
-                                        </span>
-                                        <span className="fw-semibold">Add Balance</span>
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="card card-body">
-                        <div className="table-responsive">
-                            <DataTable
-                                value={updatedLeaveLeast?.length > 0 ? updatedLeaveLeast : []}
-                                paginator
-                                rows={20}
-                                globalFilter={globalFilterValue}
-                                sortField={sortField}
-                                sortOrder={sortOrder}
-                                onSort={handleSort}
-                                rowsPerPageOptions={
-                                    updatedLeaveLeast?.length > 50
-                                        ? [20, 30, 50, updatedLeaveLeast?.length]
-                                        : [20, 30, 40]
-                                }
-                                currentPageReportTemplate='Showing {first} to {last} of {totalRecords} entries'
-                                paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport RowsPerPageDropdown"
-                                loading={loading}
-                                // globalFilterFields={['name', 'annual_income']}
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block' }}>Leave Balance Not Found.</span>}>
-
-                                <Column
-                                    field="id"
-                                    header="Id"
-                                    style={{ minWidth: '4rem' }}
-                                    body={(rowData, options) => options?.rowIndex + 1}
-                                    showFilterMenu={true}
-                                    sortable
+                    {/* Executive Filter Bar (Option B Desktop / Option C Mobile) */}
+                    <ExecutiveFilterBar
+                        searchValue={globalFilterValue}
+                        onSearchChange={(e) => { setFirst(0); onGlobalFilterChange(e); }}
+                        onSearchClear={() => { setFirst(0); onGlobalFilterChange({ target: { value: '' } }); }}
+                        searchPlaceholder="Search leave balance..."
+                        actions={
+                            <>
+                                <StatusFilterPill
+                                    options={EMPLOYEE_STATUS}
+                                    selected={employeeStatus}
+                                    onSelect={(option) => {
+                                        setFirst(0);
+                                        onChangeApiCalling(option);
+                                        setEmployeeStatus(option);
+                                    }}
                                 />
+                                <button
+                                    type="button"
+                                    id="btn-add-contact"
+                                    className="btn btn-primary d-inline-flex align-items-center justify-content-center"
+                                    style={{ height: '40px', padding: '0 16px', fontSize: '12.5px', gap: '6px', whiteSpace: 'nowrap' }}
+                                    onClick={() => { funcStatusChange(); }}
+                                >
+                                    <IoAddCircleOutline size={17} />
+                                    <span>Add Balance</span>
+                                </button>
+                            </>
+                        }
+                        chips={[
+                            {
+                                key: 'status',
+                                label: employeeStatus?.value || 'Active',
+                                tone: employeeStatus?.key === '1' ? 'red' : 'green',
+                                dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
+                            },
+                        ]}
+                        activeFilterCount={employeeStatus?.key === '1' ? 1 : 0}
+                    />
 
-                                <Column field="employee_id" header="Employee ID" style={{ minWidth: '10rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className=' me-2'>{truncateWords(rowData.employee_id) || '-'} </span>
-                                )} />
-
-                                <Column field="name" header="Name" style={{ minWidth: '12rem', textTransform: 'capitalize' }} body={(rowData) => (
-                                    <span className='me-2'>{truncateWords(rowData.name) || '-'} </span>
-                                )} />
-
-                                {/* <Column field="start_date" header="From" style={{ minWidth: '6rem' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.start_date, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
-                                )} />
-
-                                <Column field="end_date" header="To" style={{ minWidth: '6em' }} body={(rowData) => (
-                                    <span className='me-2'>{formatDate(rowData.end_date, DateFormat?.DATE_WEEK_MONTH_NAME_FORMAT) || '-'} </span>
-                                )} /> */}
-
-                                <Column field="casual" header="Casual Leave" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='ms-5 me-2'>{rowData?.casual || '-'} </span>
-                                )} />
-
-                                <Column field="compoff" header="Compoff Leave" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='ms-5 me-2'>{rowData?.compoff || '-'}</span>
-                                )} />
-
-                                <Column field="total_balance" header="Total Leave" style={{ minWidth: '8rem' }} body={(rowData) => (
-                                    <span className='ms-4 me-2'>{rowData?.total_balance || '0'}</span>
-                                )} />
-
-                            </DataTable>
-
-                            <div className=''>
-                                <Pagination per_page={50 || perPage} pageCount={empLeaveBalanceList?.total_count} onPageChange={onPageChange} page={page} />
+                    {/* Mobile Cards (< 768px) */}
+                    <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                        {(loading || isBalanceLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
+                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                        ) : updatedLeaveLeast?.length > 0 ? (
+                            updatedLeaveLeast.map((rowData, idx) => {
+                                const nameStr = rowData?.name || '-';
+                                const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                return (
+                                    <div key={rowData?.employee_id || idx} className="hrms-card" style={{ padding: '14px', borderRadius: '12px' }}>
+                                        <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                            <div className="d-flex align-items-center" style={{ gap: '10px', minWidth: 0 }}>
+                                                <span className="d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: '34px', height: '34px', backgroundColor: '#EAF4F8', color: '#1F7494', fontSize: '12px', fontWeight: 600, flexShrink: 0 }}>
+                                                    {initials}
+                                                </span>
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div className="text-truncate" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                        {nameStr}
+                                                    </div>
+                                                    <div style={{ fontSize: '11.5px', color: '#64748B' }}>{rowData?.employee_id || '-'}</div>
+                                                </div>
+                                            </div>
+                                            <span className="badge status_font status-success">
+                                                {rowData?.total_balance ?? '0'} Left
+                                            </span>
+                                        </div>
+                                        <div className="d-flex align-items-center justify-content-between pt-2" style={{ borderTop: '1px solid #F1F5F9', fontSize: '12px', color: '#475569' }}>
+                                            <span>Casual (CL): <strong style={{ color: '#0F172A' }}>{rowData?.casual ?? '-'}</strong></span>
+                                            <span>Comp Off (CO): <strong style={{ color: '#0F172A' }}>{rowData?.compoff ?? '-'}</strong></span>
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>
+                                Leave Balance Not Found.
                             </div>
-                        </div>
+                        )}
                     </div>
 
+                    {/* Desktop Table (Figma 33:323) */}
+                    <div className="d-none d-md-block">
+                        {(loading || isBalanceLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
+                            <TableSkeleton variant="table" rows={6} columns={5} withAvatar />
+                        ) : (
+                            <div className="card p-0 overflow-hidden">
+                                <div className="table-responsive">
+                                    <DataTable
+                                        value={updatedLeaveLeast?.length > 0 ? updatedLeaveLeast : []}
+                                        paginator
+                                        first={first}
+                                        rows={perPage}
+                                        onPage={(e) => setFirst(e.first)}
+                                        globalFilter={globalFilterValue}
+                                        globalFilterFields={['name', 'employee_id']}
+                                        sortField={sortField}
+                                        sortOrder={sortOrder}
+                                        onSort={handleSort}
+                                        currentPageReportTemplate='Showing {first} to {last} of {totalRecords} employees'
+                                        paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                                        paginatorLeft={
+                                            <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                                <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                                <div style={{ width: '76px' }}>
+                                                    <ThemeSelect
+                                                        value={String(perPage)}
+                                                        onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }}
+                                                        style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+                                                    >
+                                                        <option value="10">10</option>
+                                                        <option value="15">15</option>
+                                                        <option value="50">50</option>
+                                                        <option value="100">100</option>
+                                                    </ThemeSelect>
+                                                </div>
+                                            </div>
+                                        }
+                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Leave Balance Not Found.</span>}
+                                    >
+                                        <Column
+                                            field="id"
+                                            header="#"
+                                            style={{ width: '4.5rem', whiteSpace: 'nowrap' }}
+                                            body={(_, options) => (
+                                                <span style={{ fontWeight: 500, color: '#475569' }}>
+                                                    {String(options.rowIndex + 1).padStart(2, '0')}
+                                                </span>
+                                            )}
+                                        />
+                                        <Column
+                                            field="name"
+                                            header="Employee"
+                                            sortable
+                                            style={{ minWidth: '16rem', textTransform: 'capitalize' }}
+                                            body={(rowData) => {
+                                                const nameStr = rowData?.name || '-';
+                                                const initials = nameStr === '-' ? '?' : nameStr.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+                                                return (
+                                                    <div className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                                        <span className="d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: '32px', height: '32px', backgroundColor: '#EAF4F8', color: '#1F7494', fontSize: '11.5px', fontWeight: 600, flexShrink: 0 }}>
+                                                            {initials}
+                                                        </span>
+                                                        <div>
+                                                            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>{truncateWords(nameStr)}</div>
+                                                            <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B' }}>{rowData?.employee_id || '-'}</div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }}
+                                        />
+                                        <Column field="casual" header="Casual (CL)" sortable style={{ minWidth: '9rem', whiteSpace: 'nowrap' }} body={(rowData) => <span style={{ fontWeight: 600, color: '#0F172A' }}>{rowData?.casual ?? '-'}</span>} />
+                                        <Column field="compoff" header="Comp Off (CO)" sortable style={{ minWidth: '9rem', whiteSpace: 'nowrap' }} body={(rowData) => <span style={{ fontWeight: 600, color: '#0F172A' }}>{rowData?.compoff ?? '-'}</span>} />
+                                        <Column field="total_balance" header="Total Balance" sortable style={{ minWidth: '9rem', whiteSpace: 'nowrap' }} body={(rowData) => <span style={{ fontWeight: 600, color: '#059669' }}>{rowData?.total_balance ?? '0'}</span>} />
+                                    </DataTable>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
-            <div className={`modal custom-modal  ${addLeaveModal ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-lg modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{'Add Leave Balance'} </h6>
+            {/* Upgraded Add Leave Balance Modal */}
+            <div className={`modal custom-modal ${addLeaveModal ? "fade show d-block hrms-glass-backdrop" : "d-none"}`}
+                id="addLeaveBalanceModal" tabIndex={-1} role="dialog" aria-labelledby="addLeaveBalanceModalTitle" aria-hidden="true"
+                style={{ zIndex: 1055 }}>
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '500px' }}>
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden', border: '1px solid #EEF2F6', boxShadow: '0 16px 36px -6px rgba(15, 23, 42, 0.16)' }}>
+                        <div className="modal-header d-flex align-items-center justify-content-between" style={{ backgroundColor: '#1F7494', borderBottom: 'none', padding: '18px 24px' }}>
+                            <div>
+                                <h5 className="modal-title text-white mb-0" style={{ fontSize: '16px', fontWeight: 600 }}>Add Leave Balance</h5>
+                                <div style={{ fontSize: '11.5px', color: '#D9EDF5', fontWeight: 500, marginTop: '2px' }}>
+                                    Update employee CL or Comp Off leave allocation
+                                </div>
+                            </div>
                             <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeLeaveModelFunc() }} />
                         </div>
 
-                        <div className="modal-body">
+                        <div className="modal-body" style={{ padding: '20px 24px 22px' }}>
                             <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body p-4">
-                                        <div className="row g-3">
-                                            {/* Payment Type */}
-                                            <div className="col-12 col-md-6">
-                                                <div className="mb-1">
-                                                    <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                        Select Employee<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="payment_status"
-                                                            className="form-control ps-2"
-                                                            autoComplete="off"
-                                                            style={{ fontWeight: '600' }}
-                                                            {...register(AstroInputTypesEnum.EMPLOYEE, {
-                                                                required: "Select employee",
-                                                                // onChange: (e) => changeStatusFunction(e.target.value),
-                                                            })}
-                                                        >
-                                                            <option value="">Select employee</option>
-                                                            {selectOptionCustomer(customerList)}
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
-                                                    </label>
-                                                </div>
-                                            </div>
+                                <div className="d-flex flex-column" style={{ gap: '14px' }}>
+                                    <div className="row g-3">
+                                        <div className="col-12 col-sm-6">
+                                            <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: '#0F172A', marginBottom: '5px' }}>
+                                                Employee <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <Controller
+                                                name={AstroInputTypesEnum.EMPLOYEE}
+                                                control={control}
+                                                rules={{ required: "Select employee" }}
+                                                render={({ field }) => (
+                                                    <ThemeSelect
+                                                        name={field.name}
+                                                        value={field.value ?? ''}
+                                                        onChange={field.onChange}
+                                                        onBlur={field.onBlur}
+                                                        placeholder="Select employee"
+                                                        isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
+                                                        style={{ minHeight: '42px', height: '42px', borderRadius: '9px', fontSize: '13px' }}
+                                                    >
+                                                        <option value="">Select employee</option>
+                                                        {selectOptionCustomer(customerList)}
+                                                    </ThemeSelect>
+                                                )}
+                                            />
+                                            {errors[AstroInputTypesEnum.EMPLOYEE]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.EMPLOYEE]?.message}</div>
+                                            )}
+                                        </div>
 
-                                            <div className="col-12 col-md-6">
-                                                <div className="mb-1">
-                                                    <label htmlFor="payment_status" className="form-label fw-semibold">
-                                                        Leave Type<span className="text-danger ms-1">*</span>
-                                                    </label>
-                                                    <div className="input-group border rounded-1">
-                                                        <select
-                                                            id="payment_status"
-                                                            className="form-control ps-2"
-                                                            autoComplete="off"
-                                                            style={{ fontWeight: '600' }}
-                                                            {...register(AstroInputTypesEnum.LEAVE_TYPE, {
-                                                                required: "Select leave type",
-                                                                // onChange: (e) => changeStatusFunction(e.target.value),
-                                                            })}
-                                                        >
-                                                            {selectOption(LEAVE_TYPE_LIST)}
-                                                        </select>
-                                                    </div>
-                                                    <label className="errorc ps-1 pt-1">
-                                                        {errors[AstroInputTypesEnum.LEAVE_TYPE]?.message}
-                                                    </label>
-                                                </div>
-                                            </div>
-
-                                            <div className="mb-1">
-                                                <label htmlFor="product_name" className="form-label fw-semibold">
-                                                    Leave Balance<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="number"
-                                                        step="0.01"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter leave balance"
-                                                        autoComplete='false'
-                                                        {...register(AstroInputTypesEnum.LEAVE_BALANCE, { required: "Enter leave balance" })}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.LEAVE_BALANCE]?.message}
-                                                </label>
-                                            </div>
-
-                                            <div className="modal-footer justify-content-center">
-                                                <button type="button" className="btn btn-danger" onClick={() => { closeLeaveModelFunc() }}>Cancel</button>
-                                                <button type="submit" className="btn btn-primary">Submit</button>
-                                            </div>
+                                        <div className="col-12 col-sm-6">
+                                            <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: '#0F172A', marginBottom: '5px' }}>
+                                                Leave Type <span style={{ color: '#DC2626' }}>*</span>
+                                            </label>
+                                            <Controller
+                                                name={AstroInputTypesEnum.LEAVE_TYPE}
+                                                control={control}
+                                                rules={{ required: "Select leave type" }}
+                                                render={({ field }) => (
+                                                    <ThemeSelect
+                                                        name={field.name}
+                                                        value={field.value ?? ''}
+                                                        onChange={field.onChange}
+                                                        onBlur={field.onBlur}
+                                                        placeholder="Select leave type"
+                                                        isInvalid={Boolean(errors[AstroInputTypesEnum.LEAVE_TYPE])}
+                                                        style={{ minHeight: '42px', height: '42px', borderRadius: '9px', fontSize: '13px' }}
+                                                    >
+                                                        {selectOption(LEAVE_TYPE_LIST)}
+                                                    </ThemeSelect>
+                                                )}
+                                            />
+                                            {errors[AstroInputTypesEnum.LEAVE_TYPE]?.message && (
+                                                <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.LEAVE_TYPE]?.message}</div>
+                                            )}
                                         </div>
                                     </div>
+
+                                    <div>
+                                        <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: '#0F172A', marginBottom: '5px' }}>
+                                            Leave Balance <span style={{ color: '#DC2626' }}>*</span>
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            className="form-control"
+                                            placeholder="Enter leave balance (e.g. 6.0)"
+                                            autoComplete="false"
+                                            style={{ minHeight: '42px', height: '42px', borderRadius: '9px', fontSize: '13px' }}
+                                            {...register(AstroInputTypesEnum.LEAVE_BALANCE, { required: "Enter leave balance" })}
+                                        />
+                                        {errors[AstroInputTypesEnum.LEAVE_BALANCE]?.message && (
+                                            <div className="errorc mt-1" style={{ fontSize: '12px' }}>{errors[AstroInputTypesEnum.LEAVE_BALANCE]?.message}</div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="modal-footer justify-content-end border-0 px-0 pb-0 pt-3 mt-1" style={{ gap: '10px' }}>
+                                    <button type="button" className="btn btn-light" style={{ height: '40px', minWidth: '90px', borderRadius: '9px', fontSize: '12.5px' }} onClick={() => { closeLeaveModelFunc() }}>Cancel</button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '40px', minWidth: '130px', borderRadius: '9px', fontSize: '12.5px' }}>Save Balance</button>
                                 </div>
                             </form>
                         </div>
                     </div>
                 </div>
-            </div >
+            </div>
             {
                 addLeaveModal && (
-                    <div className="modal-backdrop fade show"></div>
+                    <div className="modal-backdrop fade show" style={{ display: 'none' }}></div>
                 )
             }
         </>

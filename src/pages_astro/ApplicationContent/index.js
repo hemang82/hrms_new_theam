@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react'
-import { Helmet } from 'react-helmet';
+﻿import React, { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import ReactQuill from 'react-quill';
-import 'react-quill/dist/quill.snow.css';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 import SubNavbar from '../../layout/SubNavbar';
 import { appContent, detailsCmsPages, editAppContent, editCmsPages, editStaticContent, getAppContent, listStaticContent } from '../../utils/api.services';
 import { TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';

@@ -1,21 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import Header from '../../layout/Header';
 import Slidebar from '../../layout/Slidebar';
-import $, { data } from 'jquery';
-import 'datatables.net-bs5';
-import 'datatables.net-responsive-bs5';
 import SubNavbar from '../../layout/SubNavbar';
 import { updateLoanDetails, loanDetails, addDisbursementLoan, addLeaves, approvedRejectLeaves, addBankDetails, deleteBankDetails, addDepartnment, editDepartnment, deleteDepartnment } from '../../utils/api.services';
 import { ExportToCSV, ExportToExcel, ExportToPdf, SWIT_DELETE, SWIT_DELETE_SUCCESS, SWIT_FAILED, TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
 import profile_image from '../../assets/Images/default.jpg'
-import ReactDatatable from '../../config/ReactDatatable';
-import { Helmet } from 'react-helmet';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import "primereact/resources/themes/lara-light-cyan/theme.css";
-import { getCustomerListThunk,  setLoader, getListDepartnmentThunk, updateDepartnmentList } from '../../Store/slices/MasterSlice';
+import { STALE_MS, getCustomerListThunk, setLoader, getListDepartnmentThunk, updateDepartnmentList } from '../../Store/slices/MasterSlice';
 import Constatnt, { AwsFolder, Codes, ModelName, SEARCH_DELAY } from '../../config/constant';
 import useDebounce from '../hooks/useDebounce';
 import { closeModel, formatDate, formatDateDyjs, formatIndianPrice, getFileNameFromUrl, getLoanStatusObject, openModel, selectOption, selectOptionCustomer, textInputValidation, truncateWords } from '../../config/commonFunction';
@@ -30,10 +25,11 @@ import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import 'dayjs/locale/en'; // or your locale
 import { IoAddCircleOutline } from 'react-icons/io5';
-import { uploadImageOnAWS } from '../../utils/aws.service';
 import { PATHS } from '../../Router/PATHS';
 import { BsQuestionOctagon } from 'react-icons/bs';
 import { Container, Row, Col, Card, Button } from 'react-bootstrap';
+import TableSkeleton from '../../components/ui/TableSkeleton';
+import ThemeSelect from '../../components/ui/ThemeSelect';
 import { GoDotFill } from 'react-icons/go';
 import { CiCalendarDate } from 'react-icons/ci';
 
@@ -48,7 +44,8 @@ export default function ManageDepartnment() {
     const [is_load, setis_load] = useState(false);
     const [selectedUser, setSelectedUser] = useState()
 
-    const { departnmentList: { data: departnmentList } } = useSelector((state) => state.masterslice);
+    const { departnmentList: { data: departnmentList }, loadingByKey, lastFetched } = useSelector((state) => state.masterslice);
+    const isDeptLoading = (loadingByKey?.departnmentList || 0) > 0;
     const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
     const { customModel } = useSelector((state) => state.masterslice);
 
@@ -108,7 +105,8 @@ export default function ManageDepartnment() {
 
     const [startDate, setStartDate] = useState(null);
     const [endDate, setEndDate] = useState(null);
-    const [perPage, setPerPage] = useState(10);
+    const [perPage, setPerPage] = useState(15);
+    const [first, setFirst] = useState(0);
     const [page, setPage] = useState(1);
     const [showProofImage, setShowProofImage] = useState(null);
     const [proofFileName, setProofFileName] = useState('');
@@ -118,20 +116,12 @@ export default function ManageDepartnment() {
     const [editLeaveModal, setEditLeave] = useState(false);
 
     useEffect(() => {
-        if (departnmentList?.length === 0) {
-            dispatch(getListDepartnmentThunk({}))
+        const last = lastFetched?.departnmentList || 0;
+        if (!departnmentList || departnmentList.length === 0 || Date.now() - last > STALE_MS) {
+            dispatch(getListDepartnmentThunk({}));
         }
-        setSelectedOption({})
-    }, [addLeaveModal])
-
-    useEffect(() => {
-        const request = {
-            emp_leave_company: EMPLOYEE_STATUS[0]?.key,
-        };
-        if (customerList?.length === 0) {
-            dispatch(getCustomerListThunk(request));
-        }
-    }, [])
+        setSelectedOption({});
+    }, []);
 
     // useEffect(() => {
     //     dispatch(setLoader(true));
@@ -296,225 +286,354 @@ export default function ManageDepartnment() {
 
     const DepartnmentCard = ({ dept }) => {
         return (
-            <Col xs={12} sm={12} md={6} lg={3} className="mb-4">
-                <Card className="shadow-sm h-100 rounded-3 border-1 position-relative text-center">
-
-                    <div className="position-absolute top-0 end-0 m-2 d-flex gap-2">
-                        <button
-                            className="btn btn-sm d-flex align-items-center justify-content-center rounded-circle"
+            <Col xs={12} sm={6} lg={4} xl={3} className="mb-3">
+                <div
+                    className="hrms-card h-100 d-flex flex-column justify-content-between"
+                    style={{ padding: '20px' }}
+                >
+                    <div className="d-flex align-items-start justify-content-between gap-2 mb-3">
+                        <div
+                            className="d-flex align-items-center justify-content-center"
                             style={{
-                                width: "32px",
-                                height: "32px",
-                                backgroundColor: "#e8f4ff",
-                                border: "none",
+                                width: '42px',
+                                height: '42px',
+                                borderRadius: '12px',
+                                backgroundColor: '#EAF4F8',
+                                color: '#1F7494',
+                                flexShrink: 0,
                             }}
-                            onClick={() => { openEditBankDetailsModelFunc(dept) }}
-                            title="Edit"
                         >
-                            <i className="ti ti-edit text-custom-theam fs-6"></i>
-                        </button>
-
-                        <button
-                            className="btn btn-sm d-flex align-items-center justify-content-center rounded-circle"
-                            style={{
-                                width: "32px",
-                                height: "32px",
-                                backgroundColor: "#ffecec",
-                                border: "none",
-                            }}
-                            onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(dept) }}
-                            title="Delete"
-                        >
-                            <i className="ti ti-trash text-danger fs-6"></i>
-                        </button>
+                            <i className="ti ti-building fs-5" />
+                        </div>
+                        <div className="action-btn">
+                            <a
+                                className="cursor_pointer"
+                                onClick={() => { openEditBankDetailsModelFunc(dept); }}
+                                title="Edit"
+                            >
+                                <i className="ti ti-edit" />
+                            </a>
+                            <a
+                                className="delete cursor_pointer"
+                                onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(dept); }}
+                                title="Delete"
+                            >
+                                <i className="ti ti-trash" />
+                            </a>
+                        </div>
                     </div>
 
-                    <Card.Body className="d-flex flex-column justify-content-center align-items-center p-4 m-2 mt-3 ">
-
-                        <h5 className="fw-semibold mb-2 fs-5" style={{ color: "#1f7494" }}>
+                    <div>
+                        <h5
+                            className="text-truncate mb-1"
+                            style={{ fontSize: '16px', fontWeight: 600, color: '#0F172A' }}
+                        >
                             {dept?.dept_name}
                         </h5>
-
                         {dept?.dept_code && (
-                            <p className="text-muted mb-2 small">
-                                Dept ID: {dept?.dept_code}
-                            </p>
+                            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748B', marginBottom: '12px' }}>
+                                Code: {dept?.dept_code}
+                            </div>
                         )}
-                        <div
-                            className="d-flex align-items-center justify-content-center fs-6 fw-semibold"
-                            style={{
-                                color: "#1f7494",
-                                background: "#ebf1f6",
-                                borderRadius: "5px",
-                                padding: "5px 10px",
-                                minWidth: "max-content", // so the box fits content
-                                whiteSpace: "nowrap",
-                                border: '2px solid greay',
-                                minWidth: '50px',
-                                minHeight: '50px',
-                                marginTop: '12px'
-                            }}
-                        >
-                            {/* <CiCalendarDate
-                                className="me-2 flex-shrink-0"
-                                size={20}
-                                style={{ color: "#1f7494" }}
-                            /> */}
-                            <span className="truncate-date">
-                                {dept?.total_emp ? String(dept?.total_emp).padStart(2, "0") : "00"}
+                        <div className="d-flex align-items-center justify-content-between pt-3" style={{ borderTop: '1px solid #F1F5F9', marginTop: dept?.dept_code ? 0 : '12px' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B' }}>Members</span>
+                            <span className="badge status_font status-blue">
+                                {dept?.total_emp ? String(dept.total_emp).padStart(2, '0') : '00'} Employees
                             </span>
-
                         </div>
-                    </Card.Body>
-                </Card>
+                    </div>
+                </div>
             </Col>
         );
     };
 
+    const visibleDepartments = (departnmentList || []).filter((dept) =>
+        !globalFilterValue?.trim()
+            ? true
+            : String(dept?.dept_name || '').toLowerCase().includes(globalFilterValue.trim().toLowerCase()) ||
+              String(dept?.dept_code || '').toLowerCase().includes(globalFilterValue.trim().toLowerCase())
+    );
+
     return (
         <>
-            <div className="container-fluid mw-100">
-                <SubNavbar title={"Department List"} header={'Department List'} />
+            <div className="container-fluid mw-100" style={{ fontFamily: 'var(--font-sans), "Manrope", sans-serif' }}>
+                <div className="card card-body p-3 mb-3">
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div className="position-relative" style={{ flex: '1 1 240px', maxWidth: '320px' }}>
+                            <input
+                                type="text"
+                                className="form-control product-search ps-5"
+                                id="input-search"
+                                placeholder="Search department name..."
+                                value={globalFilterValue}
+                                onChange={onGlobalFilterChange}
+                                style={{ height: '40px' }}
+                            />
+                            <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-muted ms-3" />
+                        </div>
 
-                <div className="widget-content searchable-container list">
+                        <div className="d-flex flex-wrap align-items-center" style={{ gap: '12px' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: '#475569', whiteSpace: 'nowrap' }}>
+                                Total Departments: <span style={{ color: '#0F172A', fontWeight: 600 }}>{visibleDepartments.length}</span>
+                            </span>
+                            <button
+                                type="button"
+                                id="btn-add-contact"
+                                className="btn btn-primary d-inline-flex align-items-center justify-content-center"
+                                style={{ height: '40px', whiteSpace: 'nowrap', gap: '6px' }}
+                                onClick={() => { openBankDetailsModelFunc(); }}
+                            >
+                                <IoAddCircleOutline style={{ fontSize: '1.15rem' }} />
+                                <span>Add Department</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
-                    <div className="card card-body p-3 mb-2">
-                        <div className="row">
-
-                            <div className="col-12 col-md-6 col-lg-3 mb-3 mb-md-0">
-                                {/* <div className="position-relative">
-                                    <input
-                                        type="text"
-                                        className="form-control product-search ps-5"
-                                        id="input-search"
-                                        placeholder="Search Department ..."
-                                        value={globalFilterValue}
-                                        onChange={onGlobalFilterChange}
-                                    />
-                                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark ms-3" />
-                                </div> */}
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-5 mb-3 mb-md-0">
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2 mb-3 mb-md-0">
-                            </div>
-
-                            <div className="col-12 col-md-6 col-lg-2">
-                                <div className="d-flex justify-content-end">
-                                    <Link
-                                        id="btn-add-contact"
-                                        className="btn btn-info d-flex align-items-center justify-content-center w-100 w-md-auto"
-                                        style={{ height: '40px' }}
-                                        onClick={() => { openBankDetailsModelFunc() }}
-
-                                    >
-                                        <span className="me-1">
-                                            <IoAddCircleOutline style={{ fontSize: '1.2rem' }} />
+                {/* Mobile Department Cards (< 768px) */}
+                <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
+                    {(loading || isDeptLoading) && visibleDepartments.length === 0 ? (
+                        <TableSkeleton variant="cards" rows={4} withAvatar />
+                    ) : visibleDepartments.length > 0 ? (
+                        visibleDepartments.map((dept, idx) => (
+                            <div key={dept?.id || idx} className="hrms-card" style={{ padding: '16px' }}>
+                                <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                    <div className="d-flex align-items-center" style={{ gap: '10px', minWidth: 0 }}>
+                                        <span
+                                            className="d-inline-flex align-items-center justify-content-center"
+                                            style={{
+                                                width: '36px',
+                                                height: '36px',
+                                                borderRadius: '10px',
+                                                backgroundColor: '#EAF4F8',
+                                                color: '#1F7494',
+                                                flexShrink: 0,
+                                            }}
+                                        >
+                                            <i className="ti ti-building" style={{ fontSize: '18px' }} />
                                         </span>
-                                        <span className="fw-semibold">Add Department</span>
-                                    </Link>
+                                        <div style={{ minWidth: 0 }}>
+                                            <div className="text-truncate" style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>
+                                                {dept?.dept_name}
+                                            </div>
+                                            {dept?.dept_code && (
+                                                <div style={{ fontSize: '12px', color: '#64748B' }}>Code: {dept.dept_code}</div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="action-btn">
+                                        <a className="cursor_pointer" onClick={() => { openEditBankDetailsModelFunc(dept); }} title="Edit">
+                                            <i className="ti ti-edit" />
+                                        </a>
+                                        <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(dept); }} title="Delete">
+                                            <i className="ti ti-trash" />
+                                        </a>
+                                    </div>
+                                </div>
+                                <div className="d-flex align-items-center justify-content-between pt-2" style={{ borderTop: '1px solid #F1F5F9' }}>
+                                    <span className="badge status_font status-blue">
+                                        {dept?.total_emp ? String(dept.total_emp).padStart(2, '0') : '0'} Members
+                                    </span>
+                                    <span className="badge status_font status-success">
+                                        <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: '#059669', display: 'inline-block' }} />
+                                        Active
+                                    </span>
                                 </div>
                             </div>
-
+                        ))
+                    ) : (
+                        <div className="hrms-card text-center" style={{ padding: '32px', color: '#64748B', fontSize: '13.5px' }}>
+                            No departments found.
                         </div>
+                    )}
+                </div>
+
+                {/* Desktop Department DataTable (Exact Figma 09) */}
+                <div className="d-none d-md-block">
+                    {(loading || isDeptLoading) && visibleDepartments.length === 0 ? (
+                        <TableSkeleton variant="table" rows={6} columns={5} withAvatar />
+                    ) : (
+                    <div className="card p-0 overflow-hidden">
+                    <div className="table-responsive">
+                        <DataTable
+                            value={visibleDepartments}
+                            paginator
+                            first={first}
+                            rows={perPage}
+                            onPage={(e) => setFirst(e.first)}
+                            currentPageReportTemplate="Showing {first} to {last} of {totalRecords} departments"
+                            paginatorTemplate="CurrentPageReport PrevPageLink PageLinks NextPageLink"
+                            paginatorLeft={
+                                <div className="d-inline-flex align-items-center" style={{ gap: '8px', marginRight: '14px' }}>
+                                    <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>Rows:</span>
+                                    <div style={{ width: '76px' }}>
+                                        <ThemeSelect
+                                            value={String(perPage)}
+                                            onChange={(e) => { setPerPage(Number(e.target.value)); setFirst(0); }}
+                                            style={{ minHeight: '32px', height: '32px', padding: '0 10px', fontSize: '12.5px', borderRadius: '8px' }}
+                                        >
+                                            <option value="10">10</option>
+                                            <option value="15">15</option>
+                                            <option value="50">50</option>
+                                            <option value="100">100</option>
+                                        </ThemeSelect>
+                                    </div>
+                                </div>
+                            }
+                            emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>No departments found.</span>}
+                        >
+                            <Column
+                                field="id"
+                                header="#"
+                                style={{ width: '5rem', whiteSpace: 'nowrap' }}
+                                body={(_, options) => (
+                                    <span style={{ fontWeight: 500, color: '#475569' }}>
+                                        {String(options.rowIndex + 1).padStart(2, '0')}
+                                    </span>
+                                )}
+                            />
+                            <Column
+                                field="dept_name"
+                                header="Department Name"
+                                sortable
+                                style={{ minWidth: '15rem' }}
+                                body={(rowData) => (
+                                    <div className="d-flex align-items-center" style={{ gap: '12px' }}>
+                                        <span
+                                            className="d-inline-flex align-items-center justify-content-center"
+                                            style={{
+                                                width: '34px',
+                                                height: '34px',
+                                                borderRadius: '10px',
+                                                backgroundColor: '#EAF4F8',
+                                                color: '#1F7494',
+                                                flexShrink: 0,
+                                            }}
+                                        >
+                                            <i className="ti ti-building" style={{ fontSize: '17px' }} />
+                                        </span>
+                                        <div style={{ lineHeight: 1.3 }}>
+                                            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                                                {rowData?.dept_name || '-'}
+                                            </div>
+                                            {rowData?.dept_code && (
+                                                <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B' }}>
+                                                    {rowData.dept_code}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            />
+                            <Column
+                                field="total_emp"
+                                header="Members"
+                                sortable
+                                style={{ minWidth: '10rem' }}
+                                body={(rowData) => (
+                                    <span className="badge status_font status-blue">
+                                        {rowData?.total_emp ? rowData.total_emp : 0} Members
+                                    </span>
+                                )}
+                            />
+                            <Column
+                                field="status"
+                                header="Status"
+                                style={{ minWidth: '8rem' }}
+                                body={() => (
+                                    <span className="badge status_font status-success">
+                                        <span style={{ width: '6px', height: '6px', borderRadius: '999px', backgroundColor: '#059669', display: 'inline-block' }} />
+                                        Active
+                                    </span>
+                                )}
+                            />
+                            <Column
+                                header="Actions"
+                                style={{ width: '8rem' }}
+                                body={(rowData) => (
+                                    <div className="action-btn">
+                                        <a className="cursor_pointer" onClick={() => { openEditBankDetailsModelFunc(rowData); }} title="Edit">
+                                            <i className="ti ti-edit" />
+                                        </a>
+                                        <a className="delete cursor_pointer" onClick={() => { openModel(dispatch, ModelName.DELETE_MODEL); setSelectedUser(rowData); }} title="Delete">
+                                            <i className="ti ti-trash" />
+                                        </a>
+                                    </div>
+                                )}
+                            />
+                        </DataTable>
                     </div>
-
-                    <div className="card card-body">
-                        <div className="my-2 p-2">
-                            <Row >
-                                {departnmentList?.length > 0 && departnmentList?.map((dept) => (
-                                    <DepartnmentCard key={dept.id} dept={dept} />
-                                ))}
-                            </Row>
-                        </div>
-                        <div className=''>
-                            <Pagination per_page={perPage} pageCount={departnmentList?.total_count} onPageChange={onPageChange} page={page} />
-                        </div>
                     </div>
-
+                    )}
                 </div>
             </div>
 
-            <div className={`modal custom-modal  ${addLeaveModal ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-md modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h6 className="modal-title fs-5">{editLeaveModal ? 'Edit Department' : 'Add Department'} </h6>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeBankDetailsModelFunc() }} />
+            {/* Figma 09m — Add / Edit Department Modal */}
+            <div
+                className={`modal custom-modal ${addLeaveModal ? 'fade show d-block' : 'd-none'}`}
+                id="addnotesmodal"
+                tabIndex={-1}
+                role="dialog"
+                aria-labelledby="addnotesmodalTitle"
+                aria-hidden="true"
+            >
+                <div className="modal-dialog modal-dialog-centered" role="document" style={{ maxWidth: '460px', width: '94vw', margin: 'auto' }}>
+                    <div className="modal-content border-0" style={{ borderRadius: '16px', overflow: 'hidden' }}>
+                        <div className="modal-header border-0 d-flex align-items-start justify-content-between" style={{ backgroundColor: '#1F7494', padding: '18px 22px' }}>
+                            <div>
+                                <h5 className="modal-title mb-1" style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF' }}>
+                                    {editLeaveModal ? 'Edit Department' : 'Add Department'}
+                                </h5>
+                                <p className="mb-0" style={{ color: 'rgba(255,255,255,0.82)', fontSize: '12px', fontWeight: 400 }}>
+                                    {editLeaveModal ? 'Update department name and organization details' : 'Create a new department to organize your team'}
+                                </p>
+                            </div>
+                            <button type="button" className="btn-close btn-close-white mt-1" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeBankDetailsModelFunc(); }} />
                         </div>
 
-                        <div className="modal-body">
+                        <div className="modal-body" style={{ padding: '20px 22px' }}>
                             <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className="col-lg-12">
-                                    <div className="card-body p-4">
-                                        <div className="row g-3">
-
-                                            <div className="">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    Department Name<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="text"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter Department Name"
-                                                        autoComplete='nope'
-                                                        {...register(AstroInputTypesEnum.DEPARTMENT, textInputValidation(AstroInputTypesEnum.DEPARTMENT, 'Enter Department Name'))}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.DEPARTMENT]?.message}
-                                                </label>
-                                            </div>
-
-                                            {/* <div className="">
-                                                <label htmlFor="lastname" className="form-label fw-semibold">
-                                                    No of Employees<span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <div className="input-group border rounded-1">
-                                                    <input
-                                                        type="number"
-                                                        className="form-control ps-2"
-                                                        placeholder="Enter No of Employees"
-                                                        autoComplete='nope'
-                                                        {...register(AstroInputTypesEnum.NO_OF_EMPLOYEE, textInputValidation(AstroInputTypesEnum.NO_OF_EMPLOYEE, 'Enter No of Employees'))}
-                                                    />
-                                                </div>
-                                                <label className="errorc ps-1 pt-1">
-                                                    {errors[AstroInputTypesEnum.NO_OF_EMPLOYEE]?.message}
-                                                </label>
-                                            </div> */}
-                                            <div className="modal-footer justify-content-center">
-                                                <button type="button" className="btn btn-danger" onClick={() => { closeBankDetailsModelFunc() }}>Cancel</button>
-                                                <button type="submit" className="btn btn-primary">Submit</button>
-                                            </div>
+                                <div>
+                                    <label htmlFor="deptNameInput" className="form-label">
+                                        Department Name <span style={{ color: '#DC2626' }}>*</span>
+                                    </label>
+                                    <input
+                                        id="deptNameInput"
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="e.g. Engineering"
+                                        autoComplete="nope"
+                                        {...register(AstroInputTypesEnum.DEPARTMENT, textInputValidation(AstroInputTypesEnum.DEPARTMENT, 'Enter Department Name'))}
+                                    />
+                                    {errors[AstroInputTypesEnum.DEPARTMENT]?.message && (
+                                        <div className="errorc mt-1" style={{ fontSize: '12px' }}>
+                                            {errors[AstroInputTypesEnum.DEPARTMENT]?.message}
                                         </div>
-                                    </div>
+                                    )}
+                                </div>
+
+                                <div className="d-flex justify-content-end gap-2 mt-4">
+                                    <button type="button" className="btn btn-light" style={{ height: '42px', padding: '0 20px' }} onClick={() => { closeBankDetailsModelFunc(); }}>
+                                        Cancel
+                                    </button>
+                                    <button type="submit" className="btn btn-primary" style={{ height: '42px', padding: '0 22px' }}>
+                                        {editLeaveModal ? 'Update Department' : 'Save Department'}
+                                    </button>
                                 </div>
                             </form>
                         </div>
                     </div>
                 </div>
-            </div >
-            {
-                addLeaveModal && (
-                    <div className="modal-backdrop fade show"></div>
-                )
-            }
+            </div>
+            {addLeaveModal && <div className="modal-backdrop fade show" />}
 
-            {
-                customModel.isOpen && customModel?.modalType === ModelName.DELETE_MODEL && (
-                    <Model>
-                        <DeleteComponent onConfirm={handleDelete} />
-                    </Model >
-                )
-            }
+            {customModel.isOpen && customModel?.modalType === ModelName.DELETE_MODEL && (
+                <Model>
+                    <DeleteComponent onConfirm={handleDelete} />
+                </Model>
+            )}
         </>
-    )
+    );
 }
 
 

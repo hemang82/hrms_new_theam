@@ -573,40 +573,47 @@ export const PostComponent = ({ postDetails, customerDetails, is_load, setis_loa
 export const DeleteComponent = ({ onConfirm }) => {
 
     const dispatch = useDispatch()
-    return (<>
-        <div className="text-center p-4 pt-0 pb-1">
-            <div className="col-lg-12">
-                <div className="card-body ">
-                    <div className="d-flex flex-column align-items-center text-center p-2">
-                        <div
-                            className="d-flex justify-content-center align-items-center rounded-circle mb-3"
-                            style={{
-                                width: "70px",
-                                height: "70px",
-                                border: "2px solid #1F7494",
-                            }}
-                        >
-                            <RiDeleteBinLine color="#1F7494" size={32} />
-                        </div>
-                        <h5 className="fw-bold mb-2">Are you sure ?</h5>
-                        <p className="text-muted mb-0 fs-4 fw-semibold">
-                            Are you sure, you want to Delete ?
-                        </p>
-                    </div>
+    return (
+        <div className="text-center" style={{ padding: '26px 24px 22px' }}>
+            <div className="d-flex flex-column align-items-center text-center">
+                <div
+                    className="d-flex justify-content-center align-items-center rounded-circle mb-3"
+                    style={{
+                        width: '60px',
+                        height: '60px',
+                        backgroundColor: '#FEF2F2',
+                        border: '1px solid rgba(220, 38, 38, 0.16)',
+                    }}
+                >
+                    <RiDeleteBinLine color="#DC2626" size={26} />
                 </div>
-                <div class="modal-footer justify-content-center border-0 ">
-
-                    <button type="button" className="btn btn-danger" onClick={() => { closeModel(dispatch) }}>
-                        Cancel
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={() => { onConfirm(true) }} >
-                        Yes Delete!
-                    </button>
-                </div>
-                {/* </div> */}
+                <h5 style={{ fontSize: '17px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>
+                    Delete Record?
+                </h5>
+                <p style={{ fontSize: '13px', color: '#64748B', marginBottom: '20px', maxWidth: '280px', lineHeight: 1.5 }}>
+                    Are you sure you want to delete this record? This action cannot be undone.
+                </p>
             </div>
-        </div >
-    </>)
+            <div className="d-flex justify-content-center align-items-center" style={{ gap: '10px' }}>
+                <button
+                    type="button"
+                    className="btn btn-light"
+                    style={{ height: '38px', minWidth: '100px', borderRadius: '9px', fontSize: '13px', fontWeight: 600 }}
+                    onClick={() => { closeModel(dispatch) }}
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    className="btn btn-danger"
+                    style={{ height: '38px', minWidth: '118px', borderRadius: '9px', fontSize: '13px', fontWeight: 600 }}
+                    onClick={() => { onConfirm(true) }}
+                >
+                    Yes, Delete
+                </button>
+            </div>
+        </div>
+    )
 }
 
 export const LogoutComponent = ({ onConfirm }) => {

@@ -3,7 +3,8 @@ import Header from '../../layout/Header'
 import Slidebar from '../../layout/Slidebar'
 import { Language, PASSWORD_VALIDATION, SWIT_DELETE, SWIT_DELETE_SUCCESS, TOAST_ERROR, TOAST_SUCCESS, allowLettersAndSpaces } from '../../config/common'
 import { useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
+import ThemeSelect from '../../components/ui/ThemeSelect'
 import SubNavbar from '../../layout/SubNavbar'
 import profile_image from '../../assets/Images/default.jpg'
 import Footer from '../../layout/Footer'
@@ -19,7 +20,7 @@ const AppSettings = () => {
 
     let navigation = useNavigate()
     const dispatch = useDispatch()
-    const { register, handleSubmit, reset, formState, formState: { errors }, watch } = useForm();
+    const { register, control, handleSubmit, reset, formState, formState: { errors }, watch } = useForm();
     const [oldPassVisible, setOldPassVisible] = useState(false);
     const [newPassVisible, setNewPassVisible] = useState(false);
     const [confPassVisible, setConfPassVisible] = useState(false);
@@ -93,19 +94,25 @@ const AppSettings = () => {
                                                 <label htmlFor="lastname" className="form-label fw-semibold">
                                                     Gender <span className="text-danger ms-1">*</span>
                                                 </label>
-                                                <div className="input-group border rounded-1">
-                                                    <select
-                                                        className="form-control ps-2"
-                                                        autoComplete="nope"
-                                                        {...register(AstroInputTypesEnum.TYPE, {
-                                                            required: "Enter type",
-                                                        })}
-                                                    >
-                                                        <option value="">Select type</option>
-                                                        <option value="is_freechat">Free Chat</option>
-                                                        <option value="is_festival_chat">Festival Chat</option>
-                                                    </select>
-                                                </div>
+                                                <Controller
+                                                    name={AstroInputTypesEnum.TYPE}
+                                                    control={control}
+                                                    rules={{ required: "Enter type" }}
+                                                    render={({ field }) => (
+                                                        <ThemeSelect
+                                                            name={field.name}
+                                                            value={field.value ?? ''}
+                                                            onChange={field.onChange}
+                                                            onBlur={field.onBlur}
+                                                            placeholder="Select type"
+                                                            isInvalid={Boolean(errors[AstroInputTypesEnum.TYPE])}
+                                                        >
+                                                            <option value="">Select type</option>
+                                                            <option value="is_freechat">Free Chat</option>
+                                                            <option value="is_festival_chat">Festival Chat</option>
+                                                        </ThemeSelect>
+                                                    )}
+                                                />
                                                 <label className="errorc ps-1 pt-1">
                                                     {errors[AstroInputTypesEnum.TYPE]?.message}
                                                 </label>

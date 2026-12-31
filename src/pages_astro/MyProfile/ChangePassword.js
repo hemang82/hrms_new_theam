@@ -1,163 +1,189 @@
-import React, { useState } from 'react'
-import Header from '../../layout/Header'
-import Slidebar from '../../layout/Slidebar'
-import { PASSWORD_VALIDATION, SWIT_DELETE, SWIT_DELETE_SUCCESS, TOAST_ERROR, TOAST_SUCCESS, allowLettersAndSpaces } from '../../config/common'
-import { useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
-import SubNavbar from '../../layout/SubNavbar'
-import profile_image from '../../assets/Images/default.jpg'
-import Footer from '../../layout/Footer'
-import * as API from '../../utils/api.services'
-import { handelInputText, textValidation } from '../../config/commonFunction'
-import { InputTypesEnum } from '../../config/commonVariable'
-import { Codes } from '../../config/constant'
-import { useDispatch } from 'react-redux'
-import { setLoader } from '../../Store/slices/MasterSlice'
-
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { useDispatch } from 'react-redux';
+import { FiLock, FiEye, FiEyeOff } from 'react-icons/fi';
+import { TOAST_ERROR, TOAST_SUCCESS } from '../../config/common';
+import * as API from '../../utils/api.services';
+import { handelInputText, textValidation } from '../../config/commonFunction';
+import { InputTypesEnum } from '../../config/commonVariable';
+import { Codes } from '../../config/constant';
+import { setLoader } from '../../Store/slices/MasterSlice';
 
 const ChangePassword = () => {
-
-    let navigation = useNavigate()
-    const dispatch = useDispatch()
-    const { register, handleSubmit, reset, formState, formState: { errors }, watch } = useForm();
+    const navigation = useNavigate();
+    const dispatch = useDispatch();
+    const { register, handleSubmit, reset, formState: { errors }, watch } = useForm();
     const [oldPassVisible, setOldPassVisible] = useState(false);
     const [newPassVisible, setNewPassVisible] = useState(false);
     const [confPassVisible, setConfPassVisible] = useState(false);
 
-
     const onSubmitData = async (data) => {
-        // SWIT_DELETE(`You won't be able to update!`, `Yes, update it!`).then(async (result) => {
-        //     if (result.isConfirmed) {
-        dispatch(setLoader(true))
-        let request = {
+        dispatch(setLoader(true));
+        const request = {
             oldpassword: data?.old_password,
-            newpassword: data?.new_password
-        }
-        API.ChangePassword(request).then((response) => {
+            newpassword: data?.new_password,
+        };
+        try {
+            const response = await API.ChangePassword(request);
             if (response?.code === Codes.SUCCESS) {
                 TOAST_SUCCESS(response?.message);
-                navigation('/')
-                reset()
+                navigation('/');
+                reset();
             } else {
-                TOAST_ERROR(response?.message)
+                TOAST_ERROR(response?.message);
             }
-
-            //     })
-            // }
-        });
-        dispatch(setLoader(false))
+        } finally {
+            dispatch(setLoader(false));
+        }
     };
 
+    const fields = [
+        {
+            id: 'oldPassword',
+            label: 'Old Password',
+            placeholder: 'Enter old password',
+            name: InputTypesEnum.OLDPASSWORD,
+            visible: oldPassVisible,
+            toggle: () => setOldPassVisible((v) => !v),
+            error: errors.old_password?.message,
+            rules: textValidation(InputTypesEnum.OLDPASSWORD),
+        },
+        {
+            id: 'newPassword',
+            label: 'New Password',
+            placeholder: 'Enter new password',
+            name: InputTypesEnum.NEWPASSWORD,
+            visible: newPassVisible,
+            toggle: () => setNewPassVisible((v) => !v),
+            error: errors.new_password?.message,
+            rules: textValidation(InputTypesEnum.NEWPASSWORD),
+        },
+        {
+            id: 'confirmPassword',
+            label: 'Confirm Password',
+            placeholder: 'Enter confirm password',
+            name: InputTypesEnum.CONFIRM_PASSWORD,
+            visible: confPassVisible,
+            toggle: () => setConfPassVisible((v) => !v),
+            error: errors.confirm_password?.message,
+            rules: textValidation(InputTypesEnum.CONFIRM_PASSWORD, watch(InputTypesEnum.NEWPASSWORD)),
+        },
+    ];
+
     return (
-        <div className="card overflow-hidden chat-application">
-            <div className="d-flex align-items-center justify-content-between gap-3 m-3 d-lg-none">
-                <button className="btn btn-primary d-flex" type="button" data-bs-toggle="offcanvas" data-bs-target="#chat-sidebar" aria-controls="chat-sidebar">
-                    <i className="ti ti-menu-2 fs-5" />
-                </button>
-                <form className="position-relative w-100">
-                    <input type="text" className="form-control search-chat py-2 ps-5" id="text-srh" placeholder="Search Contact" />
-                    <i className="ti ti-search position-absolute top-50 start-0 translate-middle-y fs-6 text-dark me-3" />
-                </form>
-            </div>
-
-            <form method='post' onSubmit={handleSubmit(onSubmitData)}>
-                <div className="d-flex w-100">
-
-                    <div className="d-flex w-100">
-
-                        <div className="w-100">
-                            <div className="chat-container h-100 w-100">
-                                <div className="chat-box-inner-part h-100">
-                                    <div className="chatting-box app-email-chatting-box">
-
-                                        <div className="p-9 py-3 border-bottom chat-meta-user d-flex align-items-center justify-content-between">
-                                            <h5 className="text-dark mb-0 fw-semibold">Change Password</h5>
-                                            <ul className="list-unstyled mb-0 d-flex align-items-center">
-                                            </ul>
-                                        </div>
-
-                                        <div className="position-relative overflow-hidden">
-                                            <div className="position-relative">
-                                                <div className="chat-box p-9" style={{ height: 'calc(100vh - 150px)' }} data-simplebar>
-                                                    <div className="chat-list chat active-chat" data-user-id={1}>
-
-                                                        <div className="col-lg-6">
-                                                            <div className="card">
-
-                                                                <div className="card-body p-4 border-bottom">
-                                                                    <div className="mb-4 row align-items-center">
-                                                                        <label htmlFor="exampleInputPassword1" className="form-label fw-semibold col-sm-3 col-form-label text-nowrap">Old password<spna className="text-danger"> *</spna></label>
-
-                                                                        {/* <label htmlFor="exampleInputPassword1" className="form-label fw-semibold col-sm-3 col-form-label">Old password<spna className="text-danger"> *</spna></label> */}
-
-                                                                        <div className="col-sm-9">
-                                                                            <div className="input-group border rounded-1">
-                                                                                <input type={oldPassVisible ? "text" : "password"} className="form-control border-0" id="inputPassword" placeholder="Enter old password" onChange={handelInputText}  {...register(InputTypesEnum.OLDPASSWORD, textValidation(InputTypesEnum.OLDPASSWORD))} />
-                                                                                <span className="input-group-text bg-transparent px-6 border-0" id="basic-addon1">
-                                                                                    <i className={`${oldPassVisible ? 'ti ti-eye' : 'ti ti-eye-off'}  fs-6 cursor_pointer`} onClick={() => { setOldPassVisible(!oldPassVisible) }} />
-                                                                                </span>
-                                                                            </div>
-                                                                            <label className="errorc pt-1">{errors.old_password?.message}</label>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    <div className="mb-4 row align-items-center">
-                                                                        <label htmlFor="exampleInputPassword1" className="form-label fw-semibold col-sm-3 col-form-label text-nowrap">New password<spna className="text-danger"> *</spna></label>
-                                                                        <div className="col-sm-9">
-                                                                            <div className="input-group border rounded-1">
-                                                                                <input type={newPassVisible ? "text" : "password"} className="form-control border-0" id="inputPassword" placeholder="Enter new password" onChange={handelInputText} {...register(InputTypesEnum.NEWPASSWORD, textValidation(InputTypesEnum.NEWPASSWORD))} />
-                                                                                <span className="input-group-text bg-transparent px-6 border-0" id="basic-addon1">
-                                                                                    <i className={`${newPassVisible ? 'ti ti-eye' : 'ti ti-eye-off'}  fs-6 cursor_pointer`} onClick={() => { setNewPassVisible(!newPassVisible) }} />
-                                                                                </span>
-                                                                            </div>
-                                                                            <label className="errorc pt-1">{errors.new_password?.message}</label>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    <div className="mb-4 row align-items-center">
-                                                                        <label htmlFor="confirmPassword" className="form-label fw-semibold col-sm-3 col-form-label text-inline  ">
-                                                                            Confirm
-                                                                            password
-                                                                            <spna className="text-danger"> *</spna>
-                                                                        </label>
-
-                                                                        <div className="col-sm-9">
-                                                                            <div className="input-group border rounded-1">
-                                                                                <input type={confPassVisible ? "text" : "password"} className="form-control border-0" id="inputPassword"
-                                                                                    placeholder="Enter confirm password" onChange={handelInputText} {...register(InputTypesEnum.CONFIRM_PASSWORD, textValidation(InputTypesEnum.CONFIRM_PASSWORD, watch(InputTypesEnum.NEWPASSWORD)))} />
-                                                                                <span className="input-group-text bg-transparent px-6 border-0" id="basic-addon1">
-                                                                                    <i className={`${confPassVisible ? 'ti ti-eye' : 'ti ti-eye-off'}  fs-6 cursor_pointer`} onClick={() => { setConfPassVisible(!confPassVisible) }} />
-                                                                                </span>
-                                                                            </div>
-                                                                            <label className="errorc pt-1 ">{errors.confirm_password?.message}</label>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    <div className="modal-footer justify-content-center m-3 mt-">
-                                                                        <button type='button' className="btn btn-danger m-2" onClick={() => { reset() }}>Cancel</button>
-                                                                        <button id="btn-n-add" className="btn btn-primary" >Submit</button>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+        <form method="post" onSubmit={handleSubmit(onSubmitData)} noValidate>
+            <div className="d-flex flex-column" style={{ gap: '16px' }}>
+                {fields.map((field) => (
+                    <div key={field.id}>
+                        <label
+                            htmlFor={field.id}
+                            style={{
+                                display: 'block',
+                                fontSize: '12.5px',
+                                fontWeight: 600,
+                                color: '#475569',
+                                marginBottom: '6px',
+                            }}
+                        >
+                            {field.label}
+                            <span style={{ color: '#DC2626' }}> *</span>
+                        </label>
+                        <div
+                            className="d-flex align-items-center"
+                            style={{
+                                height: '44px',
+                                borderRadius: '10px',
+                                border: `1px solid ${field.error ? '#DC2626' : '#E2E8F0'}`,
+                                backgroundColor: '#FFFFFF',
+                                padding: '0 14px',
+                                gap: '10px',
+                            }}
+                        >
+                            <FiLock size={16} color="#64748B" style={{ flexShrink: 0 }} />
+                            <input
+                                type={field.visible ? 'text' : 'password'}
+                                id={field.id}
+                                placeholder={field.placeholder}
+                                onChange={handelInputText}
+                                {...register(field.name, field.rules)}
+                                style={{
+                                    border: 'none',
+                                    outline: 'none',
+                                    boxShadow: 'none',
+                                    width: '100%',
+                                    height: '100%',
+                                    fontSize: '14px',
+                                    fontWeight: 500,
+                                    color: '#0F172A',
+                                    backgroundColor: 'transparent',
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={field.toggle}
+                                aria-label={field.visible ? 'Hide password' : 'Show password'}
+                                style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    padding: '4px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    color: '#64748B',
+                                    cursor: 'pointer',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                {field.visible ? <FiEye size={16} /> : <FiEyeOff size={16} />}
+                            </button>
                         </div>
+                        {field.error && (
+                            <p style={{ fontSize: '12px', fontWeight: 500, color: '#DC2626', marginTop: '6px', marginBottom: 0 }}>
+                                {field.error}
+                            </p>
+                        )}
                     </div>
+                ))}
 
-                    <div className="offcanvas offcanvas-start user-chat-box" tabIndex={-1} id="chat-sidebar" aria-labelledby="offcanvasExampleLabel">
-
-                    </div>
+                <div className="d-flex justify-content-end" style={{ gap: '10px', marginTop: '8px' }}>
+                    <button
+                        type="button"
+                        onClick={() => reset()}
+                        style={{
+                            height: '42px',
+                            padding: '0 20px',
+                            borderRadius: '10px',
+                            border: '1px solid #E2E8F0',
+                            backgroundColor: '#FFFFFF',
+                            color: '#334155',
+                            fontSize: '13.5px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        style={{
+                            height: '42px',
+                            padding: '0 22px',
+                            borderRadius: '10px',
+                            border: 'none',
+                            backgroundColor: '#1F7494',
+                            color: '#FFFFFF',
+                            fontSize: '13.5px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            boxShadow: '0 4px 12px rgba(31, 116, 148, 0.2)',
+                        }}
+                    >
+                        Update Password
+                    </button>
                 </div>
+            </div>
+        </form>
+    );
+};
 
-            </form>
-        </div>
-    )
-}
-
-export default ChangePassword
+export default ChangePassword;
