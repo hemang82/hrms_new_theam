@@ -267,7 +267,7 @@ export default function ManageSalary() {
                     {/* Mobile Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '10px' }}>
                         {isLogsLoading && adminLogsList.length === 0 ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar={false} cardBadge={false} cardActionsCount={0} />
                         ) : adminLogsList?.length > 0 ? (
                             adminLogsList
                                 .filter((r) => {
@@ -300,7 +300,11 @@ export default function ManageSalary() {
                     {/* Desktop DataTable */}
                     <div className="d-none d-md-block">
                         {isLogsLoading && adminLogsList.length === 0 ? (
-                            <TableSkeleton variant="table" rows={6} columns={5} withAvatar={false} />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['index', 'text', 'date', 'text', 'text']}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

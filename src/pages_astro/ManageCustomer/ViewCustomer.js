@@ -5,13 +5,13 @@ import { CustomerDetails } from '../../utils/api.services';
 import { Codes } from '../../config/constant';
 import { formatDate } from '../../config/commonFunction';
 import { DateFormat } from '../../config/commonVariable';
-import Spinner from '../../component/Spinner';
+import { ProfileDetailSkeleton } from '../../components/ui/PageSkeletons';
 
 export default function DetailsCustomer() {
     const location = useLocation();
     const [userDetails, setUserDetails] = useState({});
     const [is_loding, setIs_loading] = useState(false);
-    const [activeTab, setActiveTab] = useState('salary');
+    const [activeTab, setActiveTab] = useState('overview');
 
     const userData = location?.state;
 
@@ -75,10 +75,12 @@ export default function DetailsCustomer() {
         { id: 'bank', label: 'Documents & Bank' },
     ];
 
+    if (is_loding && !userDetails?.id) {
+        return <ProfileDetailSkeleton />;
+    }
+
     return (
         <>
-            <Spinner isActive={is_loding} message={'Please Wait'} />
-
             <div className="container-fluid mw-100" style={{ fontFamily: 'var(--font-sans), "Manrope", sans-serif' }}>
                 {/* Top Back & Edit Profile Row */}
                 <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">

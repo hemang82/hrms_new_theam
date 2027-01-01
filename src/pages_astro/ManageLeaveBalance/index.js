@@ -447,7 +447,7 @@ export default function ManageLeaveBalance() {
                     {/* Mobile Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isBalanceLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge cardActionsCount={0} />
                         ) : updatedLeaveLeast?.length > 0 ? (
                             updatedLeaveLeast.map((rowData, idx) => {
                                 const nameStr = rowData?.name || '-';
@@ -487,7 +487,11 @@ export default function ManageLeaveBalance() {
                     {/* Desktop Table (Figma 33:323) */}
                     <div className="d-none d-md-block">
                         {(loading || isBalanceLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={5} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['index', 'avatar', 'compact', 'compact', 'compact']}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

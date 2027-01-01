@@ -18,6 +18,7 @@ import { DeleteComponent } from '../CommonPages/CommonComponent';
 import Pagination from '../../component/Pagination';
 import { AstroInputTypesEnum, DateFormat, EMPLOYEE_STATUS, STATUS_COLORS } from '../../config/commonVariable';
 import { IoAddCircleOutline } from 'react-icons/io5';
+import { FiArrowRight } from 'react-icons/fi';
 import { Controller, useForm } from 'react-hook-form';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
@@ -222,7 +223,7 @@ export default function ManageWorkUpdate() {
                                     }}
                                     disabledDate={disableFutureDates}
                                 />
-                                <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
+                                <FiArrowRight size={13} color="#94A3B8" aria-hidden="true" style={{ flexShrink: 0 }} />
                                 <DatePicker
                                     className="custom-datepicker"
                                     format={DateFormat?.DATE_FORMAT}
@@ -272,7 +273,7 @@ export default function ManageWorkUpdate() {
                     {/* Mobile Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isDailyLoading) && (!dailyTaskList || dailyTaskList.length === 0) ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar={false} cardBadge={false} cardActionsCount={2} />
                         ) : dailyTaskList?.length > 0 ? (
                             dailyTaskList.map((rowData, idx) => (
                                 <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '14px', borderRadius: '12px' }}>
@@ -305,7 +306,12 @@ export default function ManageWorkUpdate() {
                     {/* Desktop DataTable */}
                     <div className="d-none d-md-block">
                         {(loading || isDailyLoading) && (!dailyTaskList || dailyTaskList.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={5} withAvatar={false} />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['index', 'text', 'date', 'text', 'actions']}
+                                actionsCount={2}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

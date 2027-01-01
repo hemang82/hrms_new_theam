@@ -409,7 +409,7 @@ export default function ManageCoustomer() {
                     {/* Mobile Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isLeaveReqLoading) && tabFilteredRequests.length === 0 ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge cardActionsCount={3} />
                         ) : tabFilteredRequests.length > 0 ? (
                             tabFilteredRequests.map((rowData, idx) => {
                                 const nameStr = rowData?.name || '-';
@@ -461,7 +461,12 @@ export default function ManageCoustomer() {
                     {/* Desktop DataTable (Figma 33:2) */}
                     <div className="d-none d-md-block">
                         {(loading || isLeaveReqLoading) && tabFilteredRequests.length === 0 ? (
-                            <TableSkeleton variant="table" rows={6} columns={6} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['avatar', 'date', 'compact', 'text', 'pill', 'actions']}
+                                actionsCount={3}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

@@ -34,7 +34,7 @@ import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 const cloneDeep = (value) => JSON.parse(JSON.stringify(value ?? []));
 import { FaDownload } from 'react-icons/fa';
-import { FiCalendar, FiRotateCcw } from 'react-icons/fi';
+import { FiCalendar, FiRotateCcw, FiArrowRight } from 'react-icons/fi';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
 import EmptyState from '../../components/ui/EmptyState';
@@ -855,7 +855,7 @@ export default function ManageAttendance() {
                                             setEndDate(null);
                                         }}
                                     />
-                                    <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
+                                    <FiArrowRight size={13} color="#94A3B8" aria-hidden="true" style={{ flexShrink: 0 }} />
                                     <DatePicker
                                         className="custom-datepicker"
                                         format={DateFormat?.DATE_FORMAT}
@@ -949,7 +949,7 @@ export default function ManageAttendance() {
                         </div>
 
                         {isAttendanceLoading && mobileFilteredRows.length === 0 ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge cardActionsCount={1} />
                         ) : mobileFilteredRows.length > 0 ? (
                             mobileFilteredRows.slice(0, 40).map((rowData, idx) => {
                                 const meta = getAttendanceRowMeta(rowData);
@@ -1054,7 +1054,12 @@ export default function ManageAttendance() {
                     {/* Desktop Attendance Table (Figma 29:5) */}
                     <div className="d-none d-md-block">
                         {isAttendanceLoading && (!updatedAttendanceList || updatedAttendanceList.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={8} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['avatar', 'date', 'compact', 'compact', 'compact', 'compact', 'compact', 'pill', 'pill', 'actions']}
+                                actionsCount={2}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

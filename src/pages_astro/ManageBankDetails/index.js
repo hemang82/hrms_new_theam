@@ -437,7 +437,7 @@ export default function ManageLeaveBalance() {
                     {/* Mobile Bank Details Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isBankLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar={false} />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge={false} cardActionsCount={2} />
                         ) : updatedLeaveLeast?.length > 0 ? (
                             updatedLeaveLeast.map((rowData, idx) => (
                                 <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '16px' }}>
@@ -474,7 +474,12 @@ export default function ManageLeaveBalance() {
 
                     <div className="d-none d-md-block">
                         {(loading || isBankLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={8} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['avatar', 'text', 'text', 'text', 'text', 'text', 'text', 'actions']}
+                                actionsCount={2}
+                            />
                         ) : (
                         <div className="card p-0 overflow-hidden">
                         <div className="table-responsive">

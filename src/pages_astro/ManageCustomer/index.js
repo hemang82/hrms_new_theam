@@ -369,7 +369,7 @@ export default function ManageCoustomer() {
                     {/* Mobile Card View (Figma 06m — 390×844) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {isTableLoading && (!filteredCustomerList || filteredCustomerList.length === 0) ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge cardActionsCount={3} />
                         ) : filteredCustomerList?.length > 0 ? (
                             filteredCustomerList.map((rowData, idx) => {
                                 const nameStr = rowData?.name || '-';
@@ -462,7 +462,12 @@ export default function ManageCoustomer() {
                     {/* Desktop DataTable (Figma 06 — exact EMPLOYEE stacked avatar + View/Edit/Delete order) */}
                     <div className="d-none d-md-block">
                         {isTableLoading && (!filteredCustomerList || filteredCustomerList.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={7} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['avatar', 'text', 'text', 'date', 'pill', 'pill', 'actions']}
+                                actionsCount={3}
+                            />
                         ) : (
                         <div className="card p-0 overflow-hidden">
                         <div className="table-responsive">

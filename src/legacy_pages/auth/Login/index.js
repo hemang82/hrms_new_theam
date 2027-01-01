@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { FiMail, FiLock, FiCheck, FiClock, FiFileText } from 'react-icons/fi';
+import { FiMail, FiLock, FiCheck, FiClock, FiFileText, FiArrowRight } from 'react-icons/fi';
 import * as API from '../../../utils/api.services';
 import { loginRedirection, textValidation } from '../../../config/commonFunction';
 import Constatnt, { Codes } from '../../../config/constant';
@@ -481,7 +481,9 @@ const Login = () => {
                         <button
                             type="submit"
                             disabled={submitting}
+                            className="d-inline-flex align-items-center justify-content-center"
                             style={{
+                                gap: '8px',
                                 width: '100%',
                                 height: '48px',
                                 borderRadius: '10px',
@@ -496,7 +498,12 @@ const Login = () => {
                                 transition: 'background-color 0.15s ease',
                             }}
                         >
-                            {submitting ? 'Signing In...' : 'Sign in to Dashboard 🠚'}
+                            {submitting ? 'Signing In...' : (
+                                <>
+                                    <span>Sign in to Dashboard</span>
+                                    <FiArrowRight size={16} aria-hidden="true" />
+                                </>
+                            )}
                         </button>
 
                         {/* Divider (Desktop) */}

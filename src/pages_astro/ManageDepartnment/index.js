@@ -394,7 +394,7 @@ export default function ManageDepartnment() {
                 {/* Mobile Department Cards (< 768px) */}
                 <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                     {(loading || isDeptLoading) && visibleDepartments.length === 0 ? (
-                        <TableSkeleton variant="cards" rows={4} withAvatar />
+                        <TableSkeleton variant="cards" rows={4} withAvatar={false} cardBadge cardActionsCount={2} />
                     ) : visibleDepartments.length > 0 ? (
                         visibleDepartments.map((dept, idx) => (
                             <div key={dept?.id || idx} className="hrms-card" style={{ padding: '16px' }}>
@@ -452,7 +452,12 @@ export default function ManageDepartnment() {
                 {/* Desktop Department DataTable (Exact Figma 09) */}
                 <div className="d-none d-md-block">
                     {(loading || isDeptLoading) && visibleDepartments.length === 0 ? (
-                        <TableSkeleton variant="table" rows={6} columns={5} withAvatar />
+                        <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['index', 'text', 'compact', 'pill', 'actions']}
+                                actionsCount={2}
+                            />
                     ) : (
                     <div className="card p-0 overflow-hidden">
                     <div className="table-responsive">

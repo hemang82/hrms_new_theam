@@ -28,6 +28,7 @@ import { Container, Row, Col, Card, Button, Image, Badge } from 'react-bootstrap
 import { CiCalendarDate } from 'react-icons/ci';
 import { GoDotFill } from "react-icons/go";
 import { motion } from "framer-motion";
+import { CardGridSkeleton } from '../../components/ui/PageSkeletons';
 
 export default function ManageBirthday() {
 
@@ -35,7 +36,8 @@ export default function ManageBirthday() {
     const dispatch = useDispatch();
     const { register, handleSubmit, setValue, clearErrors, reset, watch, control, formState: { errors } } = useForm();
 
-    const { customerList: { data: customerList }, } = useSelector((state) => state.masterslice);
+    const { customerList: { data: customerList }, loadingByKey } = useSelector((state) => state.masterslice);
+    const isBirthdayLoading = (loadingByKey?.customerList || 0) > 0;
     const { customModel } = useSelector((state) => state.masterslice);
 
     const [selectedUser, setSelectedUser] = useState()
@@ -324,7 +326,9 @@ export default function ManageBirthday() {
                     </div>
                 </div>
 
-                {visibleBirthdays.length > 0 ? (
+                {isBirthdayLoading && visibleBirthdays.length === 0 ? (
+                    <CardGridSkeleton variant="birthday" count={8} />
+                ) : visibleBirthdays.length > 0 ? (
                     <Row className="g-3">
                         {visibleBirthdays.map((birthday) => (
                             <BirthDayCard key={birthday?.id} birthday={birthday} />

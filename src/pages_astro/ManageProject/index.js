@@ -28,6 +28,7 @@ import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/en'; // or your locale
 import { IoAddCircleOutline, IoClose } from 'react-icons/io5';
+import { FiArrowRight } from 'react-icons/fi';
 import { PATHS } from '../../Router/PATHS';
 // import moment from 'moment';
 import Spinner from '../../component/Spinner';
@@ -325,7 +326,7 @@ export default function ManageProject() {
                                         setEndDate(null);
                                     }}
                                 />
-                                <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
+                                <FiArrowRight size={13} color="#94A3B8" aria-hidden="true" style={{ flexShrink: 0 }} />
                                 <DatePicker
                                     className="custom-datepicker"
                                     format={DateFormat?.DATE_FORMAT}
@@ -374,7 +375,7 @@ export default function ManageProject() {
                     {/* Mobile Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isProjectLoading) && (!updatedAttendanceList || updatedAttendanceList.length === 0) ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar={false} />
+                            <TableSkeleton variant="cards" rows={4} withAvatar={false} cardBadge cardActionsCount={2} />
                         ) : updatedAttendanceList?.length > 0 ? (
                             updatedAttendanceList.map((rowData, idx) => (
                                 <div key={rowData?.id || idx} className="hrms-card" style={{ padding: '14px', borderRadius: '12px' }}>
@@ -406,7 +407,12 @@ export default function ManageProject() {
                     {/* Desktop DataTable (Figma 2003:5) */}
                     <div className="d-none d-md-block">
                         {(loading || isProjectLoading) && (!updatedAttendanceList || updatedAttendanceList.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={5} withAvatar={false} />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['index', 'text', 'date', 'pill', 'actions']}
+                                actionsCount={2}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

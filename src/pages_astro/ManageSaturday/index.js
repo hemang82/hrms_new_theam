@@ -26,6 +26,7 @@ import { Container, Row, Col, Card, Button, Image, Badge, Spinner } from 'react-
 import { CiCalendarDate } from 'react-icons/ci';
 import { motion } from "framer-motion";
 import { NoDataFound } from '../CommonPages/NoDataFound';
+import { CardGridSkeleton } from '../../components/ui/PageSkeletons';
 
 export default function ManageSaturday() {
 
@@ -38,7 +39,8 @@ export default function ManageSaturday() {
     const [checked, setChecked] = useState('');
     const [is_load, setis_load] = useState(false);
 
-    const { saturdayList: { data: saturdayList }, } = useSelector((state) => state.masterslice);
+    const { saturdayList: { data: saturdayList }, loadingByKey } = useSelector((state) => state.masterslice);
+    const isSaturdayLoading = (loadingByKey?.saturdayList || 0) > 0;
     const { customModel } = useSelector((state) => state.masterslice);
 
     const [selectedUser, setSelectedUser] = useState()
@@ -350,6 +352,9 @@ export default function ManageSaturday() {
                         </div>
                     </div>
 
+                    {isSaturdayLoading && (!saturdayList || saturdayList.length === 0) ? (
+                        <CardGridSkeleton variant="saturday" count={4} />
+                    ) : (
                     <div className="saturday_month_view_section hrms-saturday-grid">
                         {saturdayList?.length > 0 ? saturdayList?.map((monthObj) => (
                             <SaturdayMonthCard key={monthObj?.month} monthObj={monthObj} />
@@ -359,6 +364,7 @@ export default function ManageSaturday() {
                             </div>
                         )}
                     </div>
+                    )}
                 </div>
             </div>
             {

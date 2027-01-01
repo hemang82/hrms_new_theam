@@ -8,6 +8,34 @@ import TopProgressBar from '../components/ui/TopProgressBar';
 import Login from "../legacy_pages/auth/Login";
 import DashboardLayout from "../layout/DashbordLayout";
 
+const CHUNK_RELOAD_KEY = 'hrms_chunk_reload_at';
+
+function isChunkLoadError(err) {
+    const msg = String(err?.message || err || '');
+    return (
+        err?.name === 'ChunkLoadError' ||
+        /Loading chunk [\w-]+ failed/i.test(msg) ||
+        /Failed to fetch dynamically imported module/i.test(msg) ||
+        /Importing a module script failed/i.test(msg)
+    );
+}
+
+function lazyWithRetry(factory) {
+    return lazy(() =>
+        factory().catch((err) => {
+            if (typeof window !== 'undefined' && isChunkLoadError(err)) {
+                const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+                if (Date.now() - last > 10000) {
+                    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+                    window.location.reload();
+                    return new Promise(() => {});
+                }
+            }
+            throw err;
+        })
+    );
+}
+
 export const Loadable = (Component) => (props) => {
     return (
         <Suspense
@@ -35,58 +63,58 @@ export const Loadable = (Component) => (props) => {
     );
 };
 
-const PageNotFound = Loadable(lazy(() => import("./PageNotFound")));
-const MyProfile = Loadable(lazy(() => import("../pages_astro/MyProfile/index.js")));
-const ChangePassword = Loadable(lazy(() => import("../pages_astro/MyProfile/ChangePassword.js")));
+const PageNotFound = Loadable(lazyWithRetry(() => import("./PageNotFound")));
+const MyProfile = Loadable(lazyWithRetry(() => import("../pages_astro/MyProfile/index.js")));
+const ChangePassword = Loadable(lazyWithRetry(() => import("../pages_astro/MyProfile/ChangePassword.js")));
 
-const Dashboard = Loadable(lazy(() => import("../pages_astro/Dashbord/Index.js")));
+const Dashboard = Loadable(lazyWithRetry(() => import("../pages_astro/Dashbord/Index.js")));
 
-const MangeCustomer = Loadable(lazy(() => import("../pages_astro/ManageCustomer/index.js")));
-const AddCustomer = Loadable(lazy(() => import("../pages_astro/ManageCustomer/AddCustomer.js")));
-const ViewCustomerDetials = Loadable(lazy(() => import("../pages_astro/ManageCustomer/ViewCustomer.js")));
+const MangeCustomer = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/index.js")));
+const AddCustomer = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/AddCustomer.js")));
+const ViewCustomerDetials = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/ViewCustomer.js")));
 
-const ContactUs = Loadable(lazy(() => import("../pages_astro/ContectUs")));
-const ManageFaq = Loadable(lazy(() => import("../pages_astro/ManageFaq")));
-const ContectUsDetails = Loadable(lazy(() => import("../pages_astro/ContectUs/ContectDetials.js")));
-const ManageLeaveRequest = Loadable(lazy(() => import("../pages_astro/ManageLeave/ManageLeaveRequest/index.js")));
+const ContactUs = Loadable(lazyWithRetry(() => import("../pages_astro/ContectUs")));
+const ManageFaq = Loadable(lazyWithRetry(() => import("../pages_astro/ManageFaq")));
+const ContectUsDetails = Loadable(lazyWithRetry(() => import("../pages_astro/ContectUs/ContectDetials.js")));
+const ManageLeaveRequest = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/ManageLeaveRequest/index.js")));
 
 
 
-const ApplicationContent = Loadable(lazy(() => import("../pages_astro/ApplicationContent")));
+const ApplicationContent = Loadable(lazyWithRetry(() => import("../pages_astro/ApplicationContent")));
 
-const HOLIDAYS = Loadable(lazy(() => import("../pages_astro/Holidays/index.js")));
-const ManageLeave = Loadable(lazy(() => import("../pages_astro/ManageLeave/index.js")));
+const HOLIDAYS = Loadable(lazyWithRetry(() => import("../pages_astro/Holidays/index.js")));
+const ManageLeave = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/index.js")));
 
-const ManageLeaveBalance = Loadable(lazy(() => import("../pages_astro/ManageLeaveBalance/index.js")));
+const ManageLeaveBalance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeaveBalance/index.js")));
 
-const AddLeave = Loadable(lazy(() => import("../pages_astro/ManageLeave/AddLeave.js")));
+const AddLeave = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/AddLeave.js")));
 
-const ManageAttendance = Loadable(lazy(() => import("../pages_astro/ManageAttendance/index.js")));
-const AddAttendance = Loadable(lazy(() => import("../pages_astro/ManageAttendance/AddAttendance.js")));
+const ManageAttendance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAttendance/index.js")));
+const AddAttendance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAttendance/AddAttendance.js")));
 
-const ManageSalary = Loadable(lazy(() => import("../pages_astro/ManageSalary/index.js")));
+const ManageSalary = Loadable(lazyWithRetry(() => import("../pages_astro/ManageSalary/index.js")));
 
-const ManageBankDetails = Loadable(lazy(() => import("../pages_astro/ManageBankDetails/index.js")));
-const ManageDepartnment = Loadable(lazy(() => import("../pages_astro/ManageDepartnment/index.js")));
+const ManageBankDetails = Loadable(lazyWithRetry(() => import("../pages_astro/ManageBankDetails/index.js")));
+const ManageDepartnment = Loadable(lazyWithRetry(() => import("../pages_astro/ManageDepartnment/index.js")));
 
-const ManageSaturday = Loadable(lazy(() => import("../pages_astro/ManageSaturday/index.js")));
+const ManageSaturday = Loadable(lazyWithRetry(() => import("../pages_astro/ManageSaturday/index.js")));
 
-const ManageWorkUpdate = Loadable(lazy(() => import("../pages_astro/ManageWorkUpdate/index.js")));
+const ManageWorkUpdate = Loadable(lazyWithRetry(() => import("../pages_astro/ManageWorkUpdate/index.js")));
 
-const ManageBirthday = Loadable(lazy(() => import("../pages_astro/ManageBirthday/index.js")));
+const ManageBirthday = Loadable(lazyWithRetry(() => import("../pages_astro/ManageBirthday/index.js")));
 
-const ManageProject = Loadable(lazy(() => import("../pages_astro/ManageProject/index.js")));
-const AddProject = Loadable(lazy(() => import("../pages_astro/ManageProject/AddProject.js")));
+const ManageProject = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/index.js")));
+const AddProject = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddProject.js")));
 
-const AssignTaskList = Loadable(lazy(() => import("../pages_astro/ManageProject/AssignTaskList.js")));
-const AddAssignTask = Loadable(lazy(() => import("../pages_astro/ManageProject/AddAssignTask.js")));
+const AssignTaskList = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AssignTaskList.js")));
+const AddAssignTask = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddAssignTask.js")));
 
-const TicketList = Loadable(lazy(() => import("../pages_astro/ManageProject/TicketList.js")));
-const AddTicket = Loadable(lazy(() => import("../pages_astro/ManageProject/AddTicket.js")));
+const TicketList = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/TicketList.js")));
+const AddTicket = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddTicket.js")));
 
-const ManageAdminLogs = Loadable(lazy(() => import("../pages_astro/ManageAdminLogs/index.js")));
+const ManageAdminLogs = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAdminLogs/index.js")));
 
-// const ManageSubAdmin = Loadable(lazy(() => import("../pages/ManageSubAdmin/index.js")));
+// const ManageSubAdmin = Loadable(lazyWithRetry(() => import("../pages/ManageSubAdmin/index.js")));
 
 const Router = () => {
     

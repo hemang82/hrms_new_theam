@@ -29,6 +29,7 @@ import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import 'dayjs/locale/en'; // or your locale
 import { IoAddCircleOutline } from 'react-icons/io5';
+import { FiArrowRight } from 'react-icons/fi';
 import { PATHS } from '../../Router/PATHS';
 import { BsQuestionOctagon } from 'react-icons/bs';
 import { LazyLoadImage } from 'react-lazy-load-image-component';
@@ -440,7 +441,7 @@ export default function ManageCoustomer() {
 
                                 <div className="d-flex align-items-center" style={{ gap: '6px' }}>
                                     <DatePicker className="custom-datepicker" format={DateFormat?.DATE_FORMAT} value={startDate} placeholder="Start Date" style={{ height: '40px', minHeight: '40px', width: '124px', borderRadius: '10px', backgroundColor: '#FFFFFF' }} onChange={(date) => { setStartDate(date); setEndDate(null); }} />
-                                    <span style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 600 }}>{' 🠚'}</span>
+                                    <FiArrowRight size={13} color="#94A3B8" aria-hidden="true" style={{ flexShrink: 0 }} />
                                     <DatePicker className="custom-datepicker" format={DateFormat?.DATE_FORMAT} value={endDate} placeholder="End Date" style={{ height: '40px', minHeight: '40px', width: '124px', borderRadius: '10px', backgroundColor: '#FFFFFF' }} onChange={(date) => { setEndDate(date); setFirst(0); setPage(1); }} disabled={!startDate} disabledDate={disabledEndDate} />
                                 </div>
                             </>
@@ -487,7 +488,7 @@ export default function ManageCoustomer() {
                     {/* Mobile Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isLeaveLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge cardActionsCount={3} />
                         ) : updatedLeaveLeast?.length > 0 ? (
                             updatedLeaveLeast.map((rowData, idx) => {
                                 const nameStr = rowData?.name || '-';
@@ -537,7 +538,12 @@ export default function ManageCoustomer() {
                     {/* Desktop DataTable (Figma 33:2) */}
                     <div className="d-none d-md-block">
                         {(loading || isLeaveLoading) && (!updatedLeaveLeast || updatedLeaveLeast.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={7} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['avatar', 'text', 'date', 'compact', 'date', 'pill', 'actions']}
+                                actionsCount={3}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

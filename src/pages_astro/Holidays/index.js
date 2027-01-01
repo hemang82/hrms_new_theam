@@ -28,7 +28,7 @@ import { CiCalendarDate } from 'react-icons/ci';
 import { GoDotFill } from "react-icons/go";
 import { FaEdit, FaTrashAlt } from 'react-icons/fa';
 import { NoDataFound } from '../CommonPages/NoDataFound';
-import TableSkeleton from '../../components/ui/TableSkeleton';
+import { CardGridSkeleton } from '../../components/ui/PageSkeletons';
 
 export default function ManageEMISchedule() {
 
@@ -292,7 +292,7 @@ export default function ManageEMISchedule() {
                     </div>
 
                     {isHolidayLoading && (!listHoliday || listHoliday.length === 0) ? (
-                        <TableSkeleton variant="cards" rows={6} withAvatar={false} />
+                        <CardGridSkeleton variant="holiday" count={6} />
                     ) : (
                         <Row className="g-3">
                             {listHoliday?.length > 0 ? listHoliday?.map((festival) => (

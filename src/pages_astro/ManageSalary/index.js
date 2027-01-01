@@ -849,7 +849,7 @@ export default function ManageSalary() {
                     {/* Mobile Payroll Cards (< 768px) */}
                     <div className="d-md-none d-flex flex-column" style={{ gap: '12px' }}>
                         {(loading || isSalaryLoading) && filteredSalaryMobile.length === 0 ? (
-                            <TableSkeleton variant="cards" rows={4} withAvatar />
+                            <TableSkeleton variant="cards" rows={4} withAvatar cardBadge cardActionsCount={2} />
                         ) : filteredSalaryMobile.length > 0 ? (
                             filteredSalaryMobile.slice(0, 40).map((rowData, idx) => {
                                 const nameStr = rowData?.name || '-';
@@ -917,7 +917,12 @@ export default function ManageSalary() {
                     {/* Desktop Salary DataTable (Figma 32:2 + all real payroll breakdown columns) */}
                     <div className="d-none d-md-block">
                         {(loading || isSalaryLoading) && (!salaryList || salaryList.length === 0) ? (
-                            <TableSkeleton variant="table" rows={6} columns={7} withAvatar />
+                            <TableSkeleton
+                                variant="table"
+                                rows={6}
+                                schema={['avatar', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'text', 'compact', 'text', 'compact', 'compact', 'text', 'actions']}
+                                actionsCount={2}
+                            />
                         ) : (
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">

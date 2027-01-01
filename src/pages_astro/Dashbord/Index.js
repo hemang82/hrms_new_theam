@@ -1,28 +1,35 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CountUp from 'react-countup';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import dayjs from 'dayjs';
 import { FiUsers, FiUserCheck, FiUserX, FiCalendar, FiArrowRight, FiGift } from 'react-icons/fi';
 import { BiRupee } from 'react-icons/bi';
 import * as API from '../../utils/api.services';
 import { Codes } from '../../config/constant';
+import { DateFormat, EMPLOYEE_STATUS } from '../../config/commonVariable';
+import { STALE_MS, getlistLeavesThunk } from '../../Store/slices/MasterSlice';
+import TableSkeleton from '../../components/ui/TableSkeleton';
 import { PATHS } from '../../Router/PATHS';
 
 const Index = () => {
+    const dispatch = useDispatch();
     const [dashboard, setDashboard] = useState({});
     const [loading, setLoading] = useState(true);
 
     const {
         birthdayAndAnnivarsary,
         holidayList,
-        leaveRequestList,
+        leaveList,
         salaryList,
+        lastFetched,
+        loadingByKey,
     } = useSelector((state) => state.masterslice || {});
+    const isLeaveLoading = (loadingByKey?.leaveList || 0) > 0;
 
     const birthdayList = Array.isArray(birthdayAndAnnivarsary?.data) ? birthdayAndAnnivarsary.data : [];
     const holidays = Array.isArray(holidayList?.data) ? holidayList.data : [];
-    const leaveRequests = Array.isArray(leaveRequestList?.data) ? leaveRequestList.data : [];
+    const leaves = Array.isArray(leaveList?.data) ? leaveList.data : [];
     const salaryData = Array.isArray(salaryList?.data) ? salaryList.data : [];
 
     useEffect(() => {
@@ -40,6 +47,10 @@ const Index = () => {
             }
         };
         fetchDashboardData();
+        const lastLeave = lastFetched?.leaveList || 0;
+        if (leaves.length === 0 || Date.now() - lastLeave > STALE_MS) {
+            dispatch(getlistLeavesThunk({ emp_leave_company: EMPLOYEE_STATUS[0]?.key }));
+        }
         return () => {
             active = false;
         };
@@ -63,9 +74,32 @@ const Index = () => {
             .slice(0, 3);
     }, [holidays]);
 
-    const pendingLeaves = useMemo(() => {
-        return leaveRequests.slice(0, 4);
-    }, [leaveRequests]);
+    const recentLeaves = useMemo(() => {
+        return leaves.slice(0, 5);
+    }, [leaves]);
+
+    const formatSafeDate = (val, fmt = DateFormat?.DATE_FORMAT || 'DD/MM/YYYY') => {
+        if (!val) return null;
+        const parsed = dayjs(val);
+        return parsed.isValid() ? parsed.format(fmt) : null;
+    };
+
+    const getLeaveStatusMeta = (item) => {
+        const isCancel = String(item?.user_status) === '3';
+        const isApproved = !isCancel && String(item?.status) === '1';
+        const isRejected = !isCancel && String(item?.status) === '2';
+        if (isCancel) return { label: 'Cancelled', cls: 'status-danger', dot: '#DC2626' };
+        if (isApproved) return { label: 'Approved', cls: 'status-success', dot: '#059669' };
+        if (isRejected) return { label: 'Rejected', cls: 'status-danger', dot: '#DC2626' };
+        return { label: 'Pending', cls: 'status-warning', dot: '#D97706' };
+    };
+
+    const getLeaveDateRange = (item) => {
+        const start = formatSafeDate(item?.start_date || item?.date);
+        const end = formatSafeDate(item?.end_date);
+        if (start && end && start !== end) return `${start} – ${end}`;
+        return start || end || formatSafeDate(item?.created_at) || '—';
+    };
 
     const kpiCards = [
         {
@@ -120,9 +154,8 @@ const Index = () => {
 
     return (
         <div
-            className="container-fluid mw-100"
+            className="container-fluid mw-100 p-3 p-md-4"
             style={{
-                padding: '24px',
                 backgroundColor: '#F6F8FA',
                 minHeight: 'calc(100vh - 72px)',
                 fontFamily: 'var(--font-sans), "Manrope", sans-serif',
@@ -168,7 +201,7 @@ const Index = () => {
                                         }}
                                     >
                                         {loading && !card.isCurrency ? (
-                                            <span style={{ color: '#CBD5E1' }}>—</span>
+                                            <span className="hrms-skeleton" style={{ width: '58px', height: '28px', borderRadius: '8px', verticalAlign: 'middle' }} />
                                         ) : card.isCurrency ? (
                                             <>
                                                 ₹<CountUp start={0} end={card.value} duration={1.4} separator="," />
@@ -272,10 +305,10 @@ const Index = () => {
                             </div>
                             <div className="col-12 col-sm-4">
                                 <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>
-                                    Comp Off Requests
+                                    Leave Requests
                                 </div>
                                 <div style={{ fontSize: '22px', fontWeight: 600, color: '#0F172A' }}>
-                                    {leaveRequests.length}
+                                    {leaves.length}
                                 </div>
                             </div>
                         </div>
@@ -291,10 +324,11 @@ const Index = () => {
                             </h2>
                             <Link
                                 to={PATHS.HOLIDAYS_LIST}
-                                className="text-decoration-none"
-                                style={{ fontSize: '12.5px', fontWeight: 600, color: '#1F7494' }}
+                                className="text-decoration-none d-inline-flex align-items-center"
+                                style={{ fontSize: '12.5px', fontWeight: 600, color: '#1F7494', gap: '4px', whiteSpace: 'nowrap' }}
                             >
-                                View all 🠚
+                                <span>View all</span>
+                                <FiArrowRight size={13} aria-hidden="true" />
                             </Link>
                         </div>
                         {upcomingHolidays.length > 0 ? (
@@ -345,54 +379,63 @@ const Index = () => {
                             </h2>
                             <Link
                                 to={PATHS.LIST_BIRTHDAY}
-                                className="text-decoration-none"
-                                style={{ fontSize: '12.5px', fontWeight: 600, color: '#1F7494' }}
+                                className="text-decoration-none d-inline-flex align-items-center"
+                                style={{ fontSize: '12.5px', fontWeight: 600, color: '#1F7494', gap: '4px', whiteSpace: 'nowrap' }}
                             >
-                                View all 🠚
+                                <span>View all</span>
+                                <FiArrowRight size={13} aria-hidden="true" />
                             </Link>
                         </div>
                         {birthdayList.length > 0 ? (
                             <div className="d-flex flex-column" style={{ gap: '12px' }}>
-                                {birthdayList.slice(0, 3).map((b, i) => (
-                                    <div key={b?.id || i} className="d-flex align-items-center" style={{ gap: '12px' }}>
-                                        <div
-                                            className="d-flex align-items-center justify-content-center"
-                                            style={{
-                                                width: '36px',
-                                                height: '36px',
-                                                borderRadius: '10px',
-                                                backgroundColor: '#EAF4F8',
-                                                color: '#1F7494',
-                                                fontSize: '12px',
-                                                fontWeight: 600,
-                                                flexShrink: 0,
-                                            }}
-                                        >
-                                            {getInitials(b?.name)}
-                                        </div>
-                                        <div style={{ minWidth: 0, flex: 1 }}>
-                                            <div className="text-truncate" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
-                                                {b?.name}
+                                {birthdayList.slice(0, 3).map((b, i) => {
+                                    const celebDate = formatSafeDate(
+                                        b?.date || b?.birth_date || b?.anniversary_date || b?.dob,
+                                        'DD MMM'
+                                    );
+                                    return (
+                                        <div key={b?.id || i} className="d-flex align-items-center" style={{ gap: '12px' }}>
+                                            <div
+                                                className="d-flex align-items-center justify-content-center"
+                                                style={{
+                                                    width: '36px',
+                                                    height: '36px',
+                                                    borderRadius: '10px',
+                                                    backgroundColor: '#EAF4F8',
+                                                    color: '#1F7494',
+                                                    fontSize: '12px',
+                                                    fontWeight: 600,
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                {getInitials(b?.name)}
                                             </div>
-                                            <div style={{ fontSize: '12px', fontWeight: 500, color: '#475569' }}>
-                                                {b?.type === 'Anniversary' ? 'Work Anniversary' : 'Birthday'}
+                                            <div style={{ minWidth: 0, flex: 1 }}>
+                                                <div className="text-truncate" style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                                                    {b?.name}
+                                                </div>
+                                                <div style={{ fontSize: '12px', fontWeight: 500, color: '#475569' }}>
+                                                    {b?.type === 'Anniversary' ? 'Work Anniversary' : 'Birthday'}
+                                                </div>
                                             </div>
+                                            {celebDate && (
+                                                <span
+                                                    style={{
+                                                        fontSize: '11.5px',
+                                                        fontWeight: 600,
+                                                        color: '#1F7494',
+                                                        backgroundColor: '#EAF4F8',
+                                                        padding: '4px 8px',
+                                                        borderRadius: '6px',
+                                                        whiteSpace: 'nowrap',
+                                                    }}
+                                                >
+                                                    {celebDate}
+                                                </span>
+                                            )}
                                         </div>
-                                        <span
-                                            style={{
-                                                fontSize: '11.5px',
-                                                fontWeight: 600,
-                                                color: '#1F7494',
-                                                backgroundColor: '#EAF4F8',
-                                                padding: '4px 8px',
-                                                borderRadius: '6px',
-                                                whiteSpace: 'nowrap',
-                                            }}
-                                        >
-                                            {b?.date}
-                                        </span>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         ) : (
                             <div className="d-flex align-items-center" style={{ gap: '8px', color: '#64748B', fontSize: '13px' }}>
@@ -403,76 +446,204 @@ const Index = () => {
                 </div>
             </div>
 
-            {/* Pending Leave / Comp Off Requests */}
+            {/* Recent Leave Requests (Regular Leaves only) */}
             <div className="hrms-card" style={{ overflow: 'hidden' }}>
                 <div
                     className="d-flex flex-wrap align-items-center justify-content-between gap-2"
-                    style={{ padding: '16px 22px', borderBottom: '1px solid #EEF2F6' }}
+                    style={{ padding: '16px 20px', borderBottom: '1px solid #EEF2F6' }}
                 >
                     <h2 style={{ fontSize: '15px', fontWeight: 600, color: '#0F172A', margin: 0 }}>
-                        Recent Leave / Comp Off Requests ({leaveRequests.length})
+                        Recent Leave Requests ({leaves.length})
                     </h2>
                     <Link
-                        to={PATHS.LEAVE_REQUEST_LIST}
-                        className="text-decoration-none"
-                        style={{ fontSize: '13px', fontWeight: 600, color: '#1F7494' }}
+                        to={PATHS.LEAVE_LIST}
+                        className="text-decoration-none d-inline-flex align-items-center"
+                        style={{ fontSize: '13px', fontWeight: 600, color: '#1F7494', gap: '4px', whiteSpace: 'nowrap' }}
                     >
-                        Review all requests 🠚
+                        <span>Review all leaves</span>
+                        <FiArrowRight size={14} aria-hidden="true" />
                     </Link>
                 </div>
 
-                {pendingLeaves.length > 0 ? (
-                    <div className="table-responsive">
-                        <table className="table mb-0 align-middle" style={{ fontSize: '13.5px' }}>
-                            <thead style={{ backgroundColor: '#F8FAFC' }}>
-                                <tr>
-                                    <th style={{ padding: '12px 22px', fontSize: '11px', fontWeight: 600, color: '#475569', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Employee</th>
-                                    <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#475569', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Date</th>
-                                    <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#475569', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Status</th>
-                                    <th className="text-end" style={{ padding: '12px 22px', fontSize: '11px', fontWeight: 600, color: '#475569', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {pendingLeaves.map((item, idx) => (
-                                    <tr key={item?.id || idx}>
-                                        <td style={{ padding: '14px 22px', fontWeight: 600, color: '#0F172A' }}>
-                                            {item?.emp_name || item?.name || 'Employee'}
-                                        </td>
-                                        <td style={{ padding: '14px 16px', color: '#334155', fontWeight: 500 }}>
-                                            {item?.date || item?.start_date || '-'}
-                                        </td>
-                                        <td style={{ padding: '14px 16px' }}>
-                                            <span
-                                                style={{
-                                                    display: 'inline-flex',
-                                                    padding: '4px 10px',
-                                                    borderRadius: '999px',
-                                                    fontSize: '12px',
-                                                    fontWeight: 600,
-                                                    backgroundColor: '#FFFBEB',
-                                                    color: '#D97706',
-                                                }}
-                                            >
-                                                {item?.status || 'Pending'}
+                {isLeaveLoading && recentLeaves.length === 0 ? (
+                    <>
+                        <div className="d-md-none" style={{ padding: '14px' }}>
+                            <TableSkeleton variant="cards" rows={3} withAvatar cardBadge cardActionsCount={1} />
+                        </div>
+                        <div className="d-none d-md-block">
+                            <TableSkeleton
+                                variant="table"
+                                rows={4}
+                                schema={['avatar', 'text', 'date', 'compact', 'pill', 'actions']}
+                                actionsCount={1}
+                            />
+                        </div>
+                    </>
+                ) : recentLeaves.length > 0 ? (
+                    <>
+                        {/* Mobile Cards (< 768px) */}
+                        <div className="d-md-none d-flex flex-column" style={{ gap: '10px', padding: '14px' }}>
+                            {recentLeaves.map((item, idx) => {
+                                const empName = item?.name || item?.emp_name || 'Employee';
+                                const statusMeta = getLeaveStatusMeta(item);
+                                const dateRange = getLeaveDateRange(item);
+                                return (
+                                    <div
+                                        key={item?.leave_id || item?.id || idx}
+                                        style={{
+                                            padding: '12px 14px',
+                                            borderRadius: '12px',
+                                            border: '1px solid #EEF2F6',
+                                            backgroundColor: '#FFFFFF',
+                                        }}
+                                    >
+                                        <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                            <div className="d-flex align-items-center" style={{ gap: '10px', minWidth: 0 }}>
+                                                <span
+                                                    className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                                                    style={{
+                                                        width: '34px',
+                                                        height: '34px',
+                                                        backgroundColor: '#EAF4F8',
+                                                        color: '#1F7494',
+                                                        fontSize: '11.5px',
+                                                        fontWeight: 600,
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    {getInitials(empName)}
+                                                </span>
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div
+                                                        className="text-truncate"
+                                                        style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}
+                                                    >
+                                                        {empName}
+                                                    </div>
+                                                    <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748B', whiteSpace: 'nowrap' }}>
+                                                        {dateRange}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <span className={`badge status_font ${statusMeta.cls}`} style={{ flexShrink: 0 }}>
+                                                <span
+                                                    style={{
+                                                        width: '6px',
+                                                        height: '6px',
+                                                        borderRadius: '999px',
+                                                        backgroundColor: statusMeta.dot,
+                                                        display: 'inline-block',
+                                                    }}
+                                                />
+                                                {statusMeta.label}
                                             </span>
-                                        </td>
-                                        <td className="text-end" style={{ padding: '14px 22px' }}>
+                                        </div>
+                                        <div
+                                            className="d-flex align-items-center justify-content-between pt-2"
+                                            style={{ borderTop: '1px solid #F1F5F9', fontSize: '12px', color: '#475569' }}
+                                        >
+                                            <span className="text-truncate" style={{ textTransform: 'capitalize', paddingRight: '8px' }}>
+                                                {item?.leave_type || 'Leave'}
+                                                {item?.days ? ` · ${item.days} day` : ''}
+                                            </span>
                                             <Link
-                                                to={PATHS.LEAVE_REQUEST_LIST}
-                                                className="text-decoration-none"
-                                                style={{ fontSize: '13px', fontWeight: 600, color: '#1F7494' }}
+                                                to={PATHS.LEAVE_LIST}
+                                                className="text-decoration-none d-inline-flex align-items-center"
+                                                style={{ fontSize: '12.5px', fontWeight: 600, color: '#1F7494', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}
                                             >
-                                                Review 🠚
+                                                <span>Review</span>
+                                                <FiArrowRight size={13} aria-hidden="true" />
                                             </Link>
-                                        </td>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Desktop / Tablet Responsive Table (>= 768px) */}
+                        <div className="d-none d-md-block table-responsive">
+                            <table className="table mb-0 align-middle hrms-responsive-table" style={{ fontSize: '13.5px' }}>
+                                <thead style={{ backgroundColor: '#F8FAFC' }}>
+                                    <tr>
+                                        <th style={{ padding: '12px 22px', fontSize: '11.5px', fontWeight: 600, color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Employee</th>
+                                        <th style={{ padding: '12px 16px', fontSize: '11.5px', fontWeight: 600, color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Leave Type</th>
+                                        <th style={{ padding: '12px 16px', fontSize: '11.5px', fontWeight: 600, color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Dates</th>
+                                        <th style={{ padding: '12px 16px', fontSize: '11.5px', fontWeight: 600, color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Days</th>
+                                        <th style={{ padding: '12px 16px', fontSize: '11.5px', fontWeight: 600, color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Status</th>
+                                        <th className="text-end" style={{ padding: '12px 22px', fontSize: '11.5px', fontWeight: 600, color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Action</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                                </thead>
+                                <tbody>
+                                    {recentLeaves.map((item, idx) => {
+                                        const empName = item?.name || item?.emp_name || 'Employee';
+                                        const statusMeta = getLeaveStatusMeta(item);
+                                        const dateRange = getLeaveDateRange(item);
+                                        return (
+                                            <tr key={item?.leave_id || item?.id || idx}>
+                                                <td style={{ padding: '14px 22px', whiteSpace: 'nowrap' }}>
+                                                    <div className="d-flex align-items-center" style={{ gap: '10px' }}>
+                                                        <span
+                                                            className="d-inline-flex align-items-center justify-content-center rounded-circle"
+                                                            style={{
+                                                                width: '32px',
+                                                                height: '32px',
+                                                                backgroundColor: '#EAF4F8',
+                                                                color: '#1F7494',
+                                                                fontSize: '11.5px',
+                                                                fontWeight: 600,
+                                                                flexShrink: 0,
+                                                            }}
+                                                        >
+                                                            {getInitials(empName)}
+                                                        </span>
+                                                        <span style={{ fontWeight: 600, color: '#0F172A', textTransform: 'capitalize' }}>
+                                                            {empName}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '14px 16px', color: '#334155', fontWeight: 500, textTransform: 'capitalize', whiteSpace: 'nowrap' }}>
+                                                    {item?.leave_type || '—'}
+                                                </td>
+                                                <td style={{ padding: '14px 16px', color: '#334155', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                                                    {dateRange}
+                                                </td>
+                                                <td style={{ padding: '14px 16px', color: '#0F172A', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                                    {item?.days || '—'}
+                                                </td>
+                                                <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
+                                                    <span className={`badge status_font ${statusMeta.cls}`}>
+                                                        <span
+                                                            style={{
+                                                                width: '6px',
+                                                                height: '6px',
+                                                                borderRadius: '999px',
+                                                                backgroundColor: statusMeta.dot,
+                                                                display: 'inline-block',
+                                                            }}
+                                                        />
+                                                        {statusMeta.label}
+                                                    </span>
+                                                </td>
+                                                <td className="text-end" style={{ padding: '14px 22px', whiteSpace: 'nowrap' }}>
+                                                    <Link
+                                                        to={PATHS.LEAVE_LIST}
+                                                        className="text-decoration-none d-inline-flex align-items-center justify-content-end"
+                                                        style={{ fontSize: '13px', fontWeight: 600, color: '#1F7494', gap: '4px', whiteSpace: 'nowrap' }}
+                                                    >
+                                                        <span>Review</span>
+                                                        <FiArrowRight size={13} aria-hidden="true" />
+                                                    </Link>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </>
                 ) : (
                     <div style={{ padding: '28px 22px', textAlign: 'center', fontSize: '13.5px', color: '#64748B', fontWeight: 500 }}>
-                        No pending requests right now.
+                        No recent leave requests right now.
                     </div>
                 )}
             </div>
