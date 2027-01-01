@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
     name: 'TRACEWAVE HRMS Admin Panel',
     short_name: 'Tracewave HRMS',
     description: 'Human Resource Management System for employees, attendance, leave, payroll, and projects.',

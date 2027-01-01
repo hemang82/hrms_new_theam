@@ -743,7 +743,9 @@ th {
 }
 
 .body-wrapper .btn-primary,
-.body-wrapper .btn-info {
+.body-wrapper .btn-info,
+.hrms-bottom-sheet-root .btn-primary,
+.hrms-bottom-sheet-root .btn-info {
   --bs-btn-color: #ffffff;
   --bs-btn-hover-color: #ffffff;
   --bs-btn-active-color: #ffffff;
@@ -769,7 +771,10 @@ th {
 .body-wrapper .btn-info:focus-visible,
 .modal .btn-primary:hover,
 .modal .btn-primary:focus,
-.modal .btn-primary:active {
+.modal .btn-primary:active,
+.hrms-bottom-sheet-root .btn-primary:hover,
+.hrms-bottom-sheet-root .btn-primary:focus,
+.hrms-bottom-sheet-root .btn-primary:active {
   background-color: #134e65 !important;
   border-color: #134e65 !important;
   color: #ffffff !important;
@@ -803,7 +808,9 @@ th {
 .body-wrapper .btn-light,
 .body-wrapper .btn-outline-secondary,
 .modal .btn-light,
-.modal .btn-outline-secondary {
+.modal .btn-outline-secondary,
+.hrms-bottom-sheet-root .btn-light,
+.hrms-bottom-sheet-root .btn-outline-secondary {
   --bs-btn-color: #334155;
   --bs-btn-hover-color: #0f172a;
   --bs-btn-active-color: #0f172a;
@@ -824,7 +831,11 @@ th {
 .modal .btn-light:hover,
 .modal .btn-light:focus,
 .modal .btn-outline-secondary:hover,
-.modal .btn-outline-secondary:focus {
+.modal .btn-outline-secondary:focus,
+.hrms-bottom-sheet-root .btn-light:hover,
+.hrms-bottom-sheet-root .btn-light:focus,
+.hrms-bottom-sheet-root .btn-outline-secondary:hover,
+.hrms-bottom-sheet-root .btn-outline-secondary:focus {
   background-color: #f8fafc !important;
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
@@ -1408,6 +1419,11 @@ th {
   justify-content: space-between;
   gap: 10px;
 }
+@media (min-width: 768px) {
+  .hrms-filter-row1 {
+    flex-wrap: wrap;
+  }
+}
 .hrms-filter-search-wrap {
   position: relative;
   flex: 1 1 260px;
@@ -1607,6 +1623,11 @@ th {
   flex-shrink: 0;
   cursor: pointer;
 }
+.hrms-filter-inline-group {
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
 @media (max-width: 767.98px) {
   .hrms-filter-search-wrap {
     max-width: none;
@@ -1615,12 +1636,7 @@ th {
     display: none !important;
   }
   .hrms-filter-mobile-panel {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #eef2f6;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    display: none !important;
   }
   .hrms-segmented {
     width: 100%;
@@ -1633,14 +1649,204 @@ th {
   }
 }
 
+/* Mobile Native-App Filter Bottom Sheet Drawer */
+@keyframes hrms-sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hrms-sheet-slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.hrms-bottom-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1035;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.hrms-bottom-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(6px) saturate(115%);
+  -webkit-backdrop-filter: blur(6px) saturate(115%);
+  animation: hrms-sheet-fade-in 0.2s ease-out;
+}
+.hrms-bottom-sheet-panel {
+  position: relative;
+  z-index: 1;
+  background-color: #ffffff;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.14);
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: hrms-sheet-slide-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hrms-bottom-sheet-handle-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 6px;
+  cursor: pointer;
+}
+.hrms-bottom-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: #cbd5e1;
+}
+.hrms-bottom-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 18px 14px;
+  border-bottom: 1px solid #eef2f6;
+}
+.hrms-bottom-sheet-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background-color: #eaf4f8;
+  color: #1f7494;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hrms-bottom-sheet-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.2;
+}
+.hrms-bottom-sheet-subtitle {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  margin-top: 2px;
+}
+.hrms-bottom-sheet-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.hrms-bottom-sheet-body {
+  padding: 16px 18px 22px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hrms-bottom-sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hrms-bottom-sheet-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.hrms-bottom-sheet-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.hrms-bottom-sheet-controls > * {
+  max-width: 100%;
+}
+.hrms-bottom-sheet-controls .hrms-segmented {
+  width: 100%;
+}
+.hrms-bottom-sheet-controls .btn-group {
+  width: auto;
+}
+.hrms-bottom-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hrms-bottom-sheet-actions > button,
+.hrms-bottom-sheet-actions > a {
+  flex: 1 1 140px;
+  justify-content: center;
+  height: 42px !important;
+}
+.hrms-bottom-sheet-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #eef2f6;
+  background-color: #ffffff;
+}
+.hrms-bottom-sheet-clear {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hrms-bottom-sheet-apply {
+  flex: 1;
+  height: 44px !important;
+  min-height: 44px !important;
+  border-radius: 10px !important;
+  background-color: #1f7494 !important;
+  border-color: #1f7494 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* Ensure DatePicker, AntD Select & Bootstrap popups open cleanly ABOVE the bottom sheet & modals */
+.ant-picker-dropdown,
+.ant-select-dropdown,
+.hrms-bottom-sheet-root .dropdown-menu {
+  z-index: 1200 !important;
+}
+
 /* Remove duplicate SubNavbar bar below the unified 72px Header */
 .body-wrapper .make-header {
   display: none !important;
 }
 
-/* Clean white outline filter dropdowns (matching Figma) */
+/* Clean white outline filter dropdowns (matching Figma — desktop & portaled bottom sheet) */
 .body-wrapper .btn-group > .dropdown-toggle.btn-info,
-.body-wrapper .btn-group > .dropdown-toggle.btn-primary {
+.body-wrapper .btn-group > .dropdown-toggle.btn-primary,
+.hrms-bottom-sheet-root .btn-group > .dropdown-toggle.btn-info,
+.hrms-bottom-sheet-root .btn-group > .dropdown-toggle.btn-primary {
   background-color: #ffffff !important;
   border: 1px solid #e2e8f0 !important;
   color: #0f172a !important;
@@ -1648,9 +1854,12 @@ th {
   box-shadow: none !important;
   height: 40px !important;
   min-height: 40px !important;
+  border-radius: 10px !important;
 }
 .body-wrapper .btn-group > .dropdown-toggle.btn-info:hover,
-.body-wrapper .btn-group > .dropdown-toggle.btn-primary:hover {
+.body-wrapper .btn-group > .dropdown-toggle.btn-primary:hover,
+.hrms-bottom-sheet-root .btn-group > .dropdown-toggle.btn-info:hover,
+.hrms-bottom-sheet-root .btn-group > .dropdown-toggle.btn-primary:hover {
   background-color: #f8fafc !important;
   border-color: var(--border-theme-menu) !important;
   color: #0f172a !important;

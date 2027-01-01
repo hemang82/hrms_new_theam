@@ -5,6 +5,8 @@ import Constatnt from '../config/constant';
 import { PATHS } from './PATHS.js';
 
 import TopProgressBar from '../components/ui/TopProgressBar';
+import TableSkeleton from '../components/ui/TableSkeleton';
+import { CardGridRouteSkeleton, DashboardSkeleton, FormPageSkeleton, ProfileDetailSkeleton } from '../components/ui/PageSkeletons';
 import Login from "../legacy_pages/auth/Login";
 import DashboardLayout from "../layout/DashbordLayout";
 
@@ -36,83 +38,121 @@ function lazyWithRetry(factory) {
     );
 }
 
-export const Loadable = (Component) => (props) => {
+function ListRouteFallback({ schema, actionsCount = 2, withAvatar = true, cardBadge = true, cardActionsCount = 2 }) {
     return (
-        <Suspense
-            fallback={
-                <div
-                    style={{
-                        minHeight: '50vh',
-                        padding: '24px',
-                        backgroundColor: '#F6F8FA',
-                    }}
-                >
-                    <div className="hrms-card" style={{ padding: '24px', borderRadius: '16px' }}>
-                        <div className="hrms-skeleton" style={{ width: '180px', height: '18px', marginBottom: '16px' }} />
-                        <div className="d-flex flex-column" style={{ gap: '12px' }}>
-                            <div className="hrms-skeleton" style={{ width: '100%', height: '42px' }} />
-                            <div className="hrms-skeleton" style={{ width: '92%', height: '42px' }} />
-                            <div className="hrms-skeleton" style={{ width: '86%', height: '42px' }} />
-                        </div>
-                    </div>
+        <div className="container-fluid mw-100" aria-busy="true" aria-label="Loading page">
+            <div className="hrms-card mb-3" style={{ padding: '14px 16px', borderRadius: '14px' }}>
+                <div className="d-flex align-items-center justify-content-between gap-2">
+                    <span className="hrms-skeleton" style={{ width: '100%', maxWidth: '280px', height: '40px', borderRadius: '10px' }} />
+                    <span className="hrms-skeleton d-none d-md-inline-block" style={{ width: '132px', height: '40px', borderRadius: '10px' }} />
+                    <span className="hrms-skeleton d-md-none" style={{ width: '44px', height: '40px', borderRadius: '10px', flexShrink: 0 }} />
                 </div>
-            }
-        >
+            </div>
+            <div className="d-md-none">
+                <TableSkeleton variant="cards" rows={4} withAvatar={withAvatar} cardBadge={cardBadge} cardActionsCount={cardActionsCount} />
+            </div>
+            <div className="d-none d-md-block">
+                <TableSkeleton variant="table" rows={6} schema={schema} actionsCount={actionsCount} />
+            </div>
+        </div>
+    );
+}
+
+export const Loadable = (Component, fallback = <FormPageSkeleton />) => (props) => {
+    return (
+        <Suspense fallback={fallback}>
             <Component {...props} />
         </Suspense>
     );
 };
 
 const PageNotFound = Loadable(lazyWithRetry(() => import("./PageNotFound")));
-const MyProfile = Loadable(lazyWithRetry(() => import("../pages_astro/MyProfile/index.js")));
-const ChangePassword = Loadable(lazyWithRetry(() => import("../pages_astro/MyProfile/ChangePassword.js")));
+const MyProfile = Loadable(lazyWithRetry(() => import("../pages_astro/MyProfile/index.js")), <FormPageSkeleton />);
+const ChangePassword = Loadable(lazyWithRetry(() => import("../pages_astro/MyProfile/ChangePassword.js")), <FormPageSkeleton />);
 
-const Dashboard = Loadable(lazyWithRetry(() => import("../pages_astro/Dashbord/Index.js")));
+const Dashboard = Loadable(lazyWithRetry(() => import("../pages_astro/Dashbord/Index.js")), <DashboardSkeleton />);
 
-const MangeCustomer = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/index.js")));
-const AddCustomer = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/AddCustomer.js")));
-const ViewCustomerDetials = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/ViewCustomer.js")));
+const MangeCustomer = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageCustomer/index.js")),
+    <ListRouteFallback schema={['avatar', 'text', 'text', 'date', 'pill', 'pill', 'actions']} actionsCount={3} withAvatar cardBadge cardActionsCount={3} />
+);
+const AddCustomer = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/AddCustomer.js")), <FormPageSkeleton />);
+const ViewCustomerDetials = Loadable(lazyWithRetry(() => import("../pages_astro/ManageCustomer/ViewCustomer.js")), <ProfileDetailSkeleton />);
 
-const ContactUs = Loadable(lazyWithRetry(() => import("../pages_astro/ContectUs")));
-const ManageFaq = Loadable(lazyWithRetry(() => import("../pages_astro/ManageFaq")));
-const ContectUsDetails = Loadable(lazyWithRetry(() => import("../pages_astro/ContectUs/ContectDetials.js")));
-const ManageLeaveRequest = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/ManageLeaveRequest/index.js")));
+const ContactUs = Loadable(lazyWithRetry(() => import("../pages_astro/ContectUs")), <ListRouteFallback schema={['index', 'text', 'text', 'date', 'actions']} withAvatar={false} />);
+const ManageFaq = Loadable(lazyWithRetry(() => import("../pages_astro/ManageFaq")), <FormPageSkeleton />);
+const ContectUsDetails = Loadable(lazyWithRetry(() => import("../pages_astro/ContectUs/ContectDetials.js")), <FormPageSkeleton />);
+const ManageLeaveRequest = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageLeave/ManageLeaveRequest/index.js")),
+    <ListRouteFallback schema={['avatar', 'date', 'compact', 'text', 'pill', 'actions']} actionsCount={3} withAvatar cardBadge cardActionsCount={3} />
+);
 
+const ApplicationContent = Loadable(lazyWithRetry(() => import("../pages_astro/ApplicationContent")), <FormPageSkeleton />);
 
+const HOLIDAYS = Loadable(lazyWithRetry(() => import("../pages_astro/Holidays/index.js")), <CardGridRouteSkeleton variant="holiday" count={6} />);
+const ManageLeave = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageLeave/index.js")),
+    <ListRouteFallback schema={['avatar', 'text', 'date', 'compact', 'date', 'pill', 'actions']} actionsCount={3} withAvatar cardBadge cardActionsCount={3} />
+);
 
-const ApplicationContent = Loadable(lazyWithRetry(() => import("../pages_astro/ApplicationContent")));
+const ManageLeaveBalance = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageLeaveBalance/index.js")),
+    <ListRouteFallback schema={['index', 'avatar', 'compact', 'compact', 'compact']} withAvatar cardBadge cardActionsCount={0} />
+);
 
-const HOLIDAYS = Loadable(lazyWithRetry(() => import("../pages_astro/Holidays/index.js")));
-const ManageLeave = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/index.js")));
+const AddLeave = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/AddLeave.js")), <FormPageSkeleton />);
 
-const ManageLeaveBalance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeaveBalance/index.js")));
+const ManageAttendance = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageAttendance/index.js")),
+    <ListRouteFallback schema={['avatar', 'date', 'compact', 'compact', 'compact', 'compact', 'compact', 'pill', 'pill', 'actions']} actionsCount={2} withAvatar cardBadge cardActionsCount={1} />
+);
+const AddAttendance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAttendance/AddAttendance.js")), <FormPageSkeleton />);
 
-const AddLeave = Loadable(lazyWithRetry(() => import("../pages_astro/ManageLeave/AddLeave.js")));
+const ManageSalary = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageSalary/index.js")),
+    <ListRouteFallback schema={['avatar', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'compact', 'text', 'compact', 'text', 'compact', 'compact', 'text', 'actions']} actionsCount={2} withAvatar cardBadge cardActionsCount={2} />
+);
 
-const ManageAttendance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAttendance/index.js")));
-const AddAttendance = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAttendance/AddAttendance.js")));
+const ManageBankDetails = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageBankDetails/index.js")),
+    <ListRouteFallback schema={['avatar', 'text', 'text', 'text', 'text', 'text', 'text', 'actions']} actionsCount={2} withAvatar cardBadge={false} cardActionsCount={2} />
+);
+const ManageDepartnment = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageDepartnment/index.js")),
+    <ListRouteFallback schema={['index', 'text', 'compact', 'pill', 'actions']} actionsCount={2} withAvatar={false} cardBadge cardActionsCount={2} />
+);
 
-const ManageSalary = Loadable(lazyWithRetry(() => import("../pages_astro/ManageSalary/index.js")));
+const ManageSaturday = Loadable(lazyWithRetry(() => import("../pages_astro/ManageSaturday/index.js")), <CardGridRouteSkeleton variant="saturday" count={4} />);
 
-const ManageBankDetails = Loadable(lazyWithRetry(() => import("../pages_astro/ManageBankDetails/index.js")));
-const ManageDepartnment = Loadable(lazyWithRetry(() => import("../pages_astro/ManageDepartnment/index.js")));
+const ManageWorkUpdate = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageWorkUpdate/index.js")),
+    <ListRouteFallback schema={['index', 'text', 'date', 'text', 'actions']} actionsCount={2} withAvatar={false} cardBadge={false} cardActionsCount={2} />
+);
 
-const ManageSaturday = Loadable(lazyWithRetry(() => import("../pages_astro/ManageSaturday/index.js")));
+const ManageBirthday = Loadable(lazyWithRetry(() => import("../pages_astro/ManageBirthday/index.js")), <CardGridRouteSkeleton variant="birthday" count={8} />);
 
-const ManageWorkUpdate = Loadable(lazyWithRetry(() => import("../pages_astro/ManageWorkUpdate/index.js")));
+const ManageProject = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageProject/index.js")),
+    <ListRouteFallback schema={['index', 'text', 'date', 'pill', 'actions']} actionsCount={2} withAvatar={false} cardBadge cardActionsCount={2} />
+);
+const AddProject = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddProject.js")), <FormPageSkeleton />);
 
-const ManageBirthday = Loadable(lazyWithRetry(() => import("../pages_astro/ManageBirthday/index.js")));
+const AssignTaskList = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageProject/AssignTaskList.js")),
+    <ListRouteFallback schema={['index', 'text', 'text', 'date', 'date', 'pill', 'pill', 'actions']} actionsCount={3} withAvatar={false} cardBadge cardActionsCount={3} />
+);
+const AddAssignTask = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddAssignTask.js")), <FormPageSkeleton />);
 
-const ManageProject = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/index.js")));
-const AddProject = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddProject.js")));
+const TicketList = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageProject/TicketList.js")),
+    <ListRouteFallback schema={['index', 'text', 'text', 'date', 'text', 'pill', 'actions']} actionsCount={3} withAvatar={false} cardBadge cardActionsCount={3} />
+);
+const AddTicket = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddTicket.js")), <FormPageSkeleton />);
 
-const AssignTaskList = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AssignTaskList.js")));
-const AddAssignTask = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddAssignTask.js")));
-
-const TicketList = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/TicketList.js")));
-const AddTicket = Loadable(lazyWithRetry(() => import("../pages_astro/ManageProject/AddTicket.js")));
-
-const ManageAdminLogs = Loadable(lazyWithRetry(() => import("../pages_astro/ManageAdminLogs/index.js")));
+const ManageAdminLogs = Loadable(
+    lazyWithRetry(() => import("../pages_astro/ManageAdminLogs/index.js")),
+    <ListRouteFallback schema={['index', 'text', 'date', 'text', 'text']} withAvatar={false} cardBadge={false} cardActionsCount={0} />
+);
 
 // const ManageSubAdmin = Loadable(lazyWithRetry(() => import("../pages/ManageSubAdmin/index.js")));
 

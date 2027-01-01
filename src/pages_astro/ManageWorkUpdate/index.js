@@ -205,6 +205,7 @@ export default function ManageWorkUpdate() {
                 <div className="widget-content searchable-container list">
                     {/* Executive Two-Row Filter Bar (Option B Desktop / Option C Mobile) */}
                     <ExecutiveFilterBar
+                        inlineFilters
                         searchValue={globalFilterValue}
                         onSearchChange={(e) => { setFirst(0); onGlobalFilterChange(e); }}
                         onSearchClear={() => { setFirst(0); onGlobalFilterChange({ target: { value: '' } }); }}

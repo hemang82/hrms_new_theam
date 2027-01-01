@@ -367,7 +367,7 @@ export default function AssignTaskList() {
                 defaultValue={currentKey}
                 style={{ minWidth: 128 }}
                 onChange={handleChange}
-                dropdownMatchSelectWidth={false}
+                popupMatchSelectWidth={false}
                 popupClassName="hrms-status-popup"
                 optionLabelProp="label"
                 className={`task-status task-status--${currentKey}`}
@@ -395,6 +395,7 @@ export default function AssignTaskList() {
 
                     {/* Executive Two-Row Filter Bar (Option B Desktop / Option C Mobile) */}
                     <ExecutiveFilterBar
+                        inlineFilters
                         searchValue={globalFilterValue}
                         onSearchChange={(e) => { setFirst(0); onGlobalFilterChange(e); }}
                         onSearchClear={() => { setFirst(0); onGlobalFilterChange({ target: { value: '' } }); }}

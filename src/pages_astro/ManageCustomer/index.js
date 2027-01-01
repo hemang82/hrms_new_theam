@@ -50,7 +50,7 @@ export default function ManageCoustomer() {
     const [perPage, setPerPage] = useState(15);
     const [first, setFirst] = useState(0);
 
-    const [internFilter, setInternFilter] = useState("all");
+    const [internFilter, setInternFilter] = useState("permanent");
     const [deptFilter, setDeptFilter] = useState("all");
 
     const getDeptName = (item) => item?.dept_name || departmentMap[String(item?.department)] || '-';
@@ -340,12 +340,12 @@ export default function ManageCoustomer() {
                                 tone: employeeStatus?.key === '1' ? 'red' : 'green',
                                 dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
                             },
-                            ...(internFilter !== 'all'
+                            ...(internFilter !== 'permanent'
                                 ? [{
                                     key: 'type',
-                                    label: internFilter === 'intern' ? 'Intern' : 'Permanent',
+                                    label: internFilter === 'intern' ? 'Intern' : 'All Types',
                                     tone: 'teal',
-                                    onRemove: () => setInternFilter('all'),
+                                    onRemove: () => setInternFilter('permanent'),
                                 }]
                                 : []),
                             ...(deptFilter !== 'all'
@@ -357,9 +357,9 @@ export default function ManageCoustomer() {
                                 }]
                                 : []),
                         ]}
-                        activeFilterCount={(internFilter !== 'all' ? 1 : 0) + (deptFilter !== 'all' ? 1 : 0) + (employeeStatus?.key === '1' ? 1 : 0)}
+                        activeFilterCount={(internFilter !== 'permanent' ? 1 : 0) + (deptFilter !== 'all' ? 1 : 0) + (employeeStatus?.key === '1' ? 1 : 0)}
                         onClearAll={() => {
-                            setInternFilter('all');
+                            setInternFilter('permanent');
                             setDeptFilter('all');
                             setEmployeeStatus(EMPLOYEE_STATUS[0]);
                             onChangeApiCalling(EMPLOYEE_STATUS[0]);
@@ -503,7 +503,7 @@ export default function ManageCoustomer() {
                                         title="No employees found"
                                         description="Try adjusting your search, type, department, or status filter."
                                         onReset={() => {
-                                            setInternFilter('all');
+                                            setInternFilter('permanent');
                                             setDeptFilter('all');
                                             onGlobalFilterChange({ target: { value: '' } });
                                             setEmployeeStatus(EMPLOYEE_STATUS[0]);

@@ -97,7 +97,7 @@ export default function ManageAttendance() {
         { key: "0", value: "Permanent" },
         { key: "1", value: "Intern" }
     ];
-    const [internStatus, setInternStatus] = useState(INTERN_FILTER_OPTIONS[0]);
+    const [internStatus, setInternStatus] = useState(INTERN_FILTER_OPTIONS[1]);
     const [selectedOption, setSelectedOption] = useState({});
     const [sortField, setSortField] = useState(null);
     const [sortOrder, setSortOrder] = useState(-1);
@@ -552,8 +552,8 @@ export default function ManageAttendance() {
 
         setStartDate(sDate)
         setEndDate(eDate)
-        setInternStatus(INTERN_FILTER_OPTIONS[0])
-        onChangeApiCalling({ start_date: sDate, end_date: eDate, is_intern: "" });
+        setInternStatus(INTERN_FILTER_OPTIONS[1])
+        onChangeApiCalling({ start_date: sDate, end_date: eDate, is_intern: "0" });
     }
 
     const setLocalDateFunction = (sDate, eDate, emp_id, emp_leave_company) => {
@@ -887,15 +887,15 @@ export default function ManageAttendance() {
                                 tone: employeeStatus?.key === '1' ? 'red' : 'green',
                                 dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
                             },
-                            ...(internStatus?.key
+                            ...(internStatus?.key && internStatus.key !== '0'
                                 ? [{
                                     key: 'type',
                                     label: internStatus.value,
                                     tone: 'teal',
                                     onRemove: () => {
                                         setFirst(0);
-                                        setInternStatus(INTERN_FILTER_OPTIONS[0]);
-                                        onChangeApiCalling({ start_date: startDate, end_date: endDate, employee_id: "", emp_leave_company: employeeStatus?.key || "0", is_intern: "" });
+                                        setInternStatus(INTERN_FILTER_OPTIONS[1]);
+                                        onChangeApiCalling({ start_date: startDate, end_date: endDate, employee_id: "", emp_leave_company: employeeStatus?.key || "0", is_intern: "0" });
                                         handleSelect({ id: "", name: "All Employees" });
                                     },
                                 }]
@@ -921,7 +921,7 @@ export default function ManageAttendance() {
                                 : []),
                         ]}
                         activeFilterCount={
-                            (internStatus?.key ? 1 : 0) +
+                            (internStatus?.key && internStatus.key !== '0' ? 1 : 0) +
                             (selectedOption?.id ? 1 : 0) +
                             (employeeStatus?.key === '1' ? 1 : 0) +
                             (startDate && endDate ? 1 : 0)

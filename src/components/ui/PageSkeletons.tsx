@@ -162,3 +162,117 @@ export function ProfileDetailSkeleton() {
     </div>
   );
 }
+
+export function DashboardSkeleton() {
+  return (
+    <div
+      className="container-fluid mw-100 p-3 p-md-4"
+      style={{ backgroundColor: '#F6F8FA', minHeight: 'calc(100vh - 72px)' }}
+      aria-busy="true"
+      aria-label="Loading dashboard"
+    >
+      {/* KPI Row */}
+      <div className="row g-3 mb-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div className="col-6 col-xl-3" key={idx}>
+            <div className="hrms-card h-100" style={{ padding: '20px' }}>
+              <div className="d-flex align-items-center justify-content-between mb-3">
+                <span className="hrms-skeleton" style={{ width: '40px', height: '40px', borderRadius: '10px' }} />
+                <span className="hrms-skeleton" style={{ width: '16px', height: '16px', borderRadius: '4px' }} />
+              </div>
+              <span className="hrms-skeleton d-block mb-2" style={{ width: '64px', height: '28px' }} />
+              <span className="hrms-skeleton d-block mb-1" style={{ width: '72%', height: '13px' }} />
+              <span className="hrms-skeleton d-block" style={{ width: '54%', height: '11px' }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Analytics + Side Cards */}
+      <div className="row g-3 mb-4">
+        <div className="col-12 col-lg-8">
+          <div className="hrms-card h-100" style={{ padding: '24px' }}>
+            <span className="hrms-skeleton d-block mb-2" style={{ width: '210px', height: '16px' }} />
+            <span className="hrms-skeleton d-block mb-4" style={{ width: '170px', height: '12px' }} />
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="mb-3">
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="hrms-skeleton" style={{ width: '110px', height: '13px' }} />
+                  <span className="hrms-skeleton" style={{ width: '64px', height: '13px' }} />
+                </div>
+                <span className="hrms-skeleton d-block" style={{ width: '100%', height: '10px', borderRadius: '999px' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="col-12 col-lg-4 d-flex flex-column" style={{ gap: '16px' }}>
+          {Array.from({ length: 2 }).map((_, idx) => (
+            <div key={idx} className="hrms-card" style={{ padding: '20px' }}>
+              <div className="d-flex justify-content-between mb-3">
+                <span className="hrms-skeleton" style={{ width: '140px', height: '15px' }} />
+                <span className="hrms-skeleton" style={{ width: '56px', height: '12px' }} />
+              </div>
+              {Array.from({ length: 2 }).map((__, r) => (
+                <div key={r} className="d-flex align-items-center mb-2" style={{ gap: '10px' }}>
+                  <span className="hrms-skeleton" style={{ width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0 }} />
+                  <div className="flex-grow-1">
+                    <span className="hrms-skeleton d-block mb-1" style={{ width: '70%', height: '13px' }} />
+                    <span className="hrms-skeleton d-block" style={{ width: '50%', height: '11px' }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Recent Leaves Card */}
+      <div className="hrms-card" style={{ padding: '18px 20px' }}>
+        <div className="d-flex justify-content-between mb-3">
+          <span className="hrms-skeleton" style={{ width: '190px', height: '16px' }} />
+          <span className="hrms-skeleton" style={{ width: '110px', height: '13px' }} />
+        </div>
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div key={idx} className="d-flex align-items-center justify-content-between py-2" style={{ borderTop: idx > 0 ? '1px solid #F1F5F9' : 'none', gap: '12px' }}>
+            <span className="hrms-skeleton" style={{ width: '36%', height: '13px' }} />
+            <span className="hrms-skeleton" style={{ width: '24%', height: '13px' }} />
+            <span className="hrms-skeleton hrms-skeleton-pill" style={{ width: '68px', height: '22px' }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function FormPageSkeleton() {
+  return (
+    <div className="container-fluid mw-100" aria-busy="true" aria-label="Loading form">
+      <div className="hrms-card" style={{ padding: '24px' }}>
+        <span className="hrms-skeleton d-block mb-2" style={{ width: '190px', height: '18px' }} />
+        <span className="hrms-skeleton d-block mb-4" style={{ width: '260px', height: '12px' }} />
+        <div className="row g-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div key={idx} className="col-12 col-md-6">
+              <span className="hrms-skeleton d-block mb-2" style={{ width: '96px', height: '12px' }} />
+              <span className="hrms-skeleton d-block" style={{ width: '100%', height: '42px', borderRadius: '10px' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CardGridRouteSkeleton({ variant, count }: CardGridSkeletonProps) {
+  return (
+    <div className="container-fluid mw-100" aria-busy="true" aria-label="Loading cards">
+      <div className="hrms-card mb-3" style={{ padding: '14px 16px', borderRadius: '14px' }}>
+        <div className="d-flex align-items-center justify-content-between gap-2">
+          <span className="hrms-skeleton" style={{ width: '190px', height: '20px' }} />
+          <span className="hrms-skeleton" style={{ width: '116px', height: '38px', borderRadius: '10px' }} />
+        </div>
+      </div>
+      <CardGridSkeleton variant={variant} count={count} />
+    </div>
+  );
+}

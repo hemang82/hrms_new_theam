@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { FiSliders, FiX } from 'react-icons/fi';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { FiSliders, FiX, FiCheck } from 'react-icons/fi';
 
 export interface FilterChipItem {
     key: string;
@@ -133,6 +134,7 @@ interface ExecutiveFilterBarProps {
     chips?: FilterChipItem[];
     onClearAll?: () => void;
     activeFilterCount?: number;
+    inlineFilters?: boolean;
 }
 
 export default function ExecutiveFilterBar({
@@ -146,12 +148,32 @@ export default function ExecutiveFilterBar({
     chips = [],
     onClearAll,
     activeFilterCount,
+    inlineFilters = false,
 }: ExecutiveFilterBarProps) {
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [mounted, setMounted] = useState(false);
     const hasFilters = Boolean(filters);
     const visibleChips = chips.filter((c) => Boolean(c.label));
     const badgeCount = activeFilterCount ?? visibleChips.length;
     const hasRemovableChips = visibleChips.some((c) => Boolean(c.onRemove));
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    useEffect(() => {
+        if (!mobileOpen) return;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setMobileOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [mobileOpen]);
 
     const handleClearSearch = () => {
         if (onSearchClear) {
@@ -209,8 +231,24 @@ export default function ExecutiveFilterBar({
                     )}
                 </div>
 
+                {inlineFilters && hasFilters && (
+                    <div className="d-none d-md-flex flex-wrap align-items-center hrms-filter-inline-group">
+                        {filters}
+                        {(visibleChips.length > 0 || (onClearAll && hasRemovableChips)) && (
+                            <div className="d-flex flex-wrap align-items-center" style={{ gap: '6px' }}>
+                                {renderChips()}
+                                {onClearAll && hasRemovableChips && (
+                                    <button type="button" className="hrms-clear-all-link" onClick={onClearAll}>
+                                        Clear all
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {actions && (
-                    <div className="d-none d-md-flex flex-wrap align-items-center" style={{ gap: '8px', flexShrink: 0 }}>
+                    <div className="d-none d-md-flex flex-wrap align-items-center ms-md-auto" style={{ gap: '8px', flexShrink: 0 }}>
                         {actions}
                     </div>
                 )}
@@ -230,7 +268,7 @@ export default function ExecutiveFilterBar({
             </div>
 
             {/* Desktop Row 2: Filters (left) + Active Chips & Clear All (right) */}
-            {hasFilters && (
+            {!inlineFilters && hasFilters && (
                 <div className="hrms-filter-desktop-only">
                     <div className="hrms-filter-divider" />
                     <div className="hrms-filter-row2">
@@ -261,20 +299,87 @@ export default function ExecutiveFilterBar({
                 </div>
             )}
 
-            {/* Mobile Option C: Collapsible Filter + Action Drawer */}
-            {mobileOpen && (hasFilters || actions) && (
-                <div className="d-md-none hrms-filter-mobile-panel">
-                    {filters && (
-                        <div className="d-flex flex-wrap align-items-center" style={{ gap: '8px' }}>
-                            {filters}
+            {/* Mobile: Native App-Style Slide-Up Bottom Sheet */}
+            {mounted && mobileOpen && (hasFilters || actions) && createPortal(
+                <div className="d-md-none hrms-bottom-sheet-root" role="dialog" aria-modal="true" aria-label="Filters and actions">
+                    <div
+                        className="hrms-bottom-sheet-backdrop"
+                        onClick={() => setMobileOpen(false)}
+                        aria-hidden="true"
+                    />
+                    <div className="hrms-bottom-sheet-panel">
+                        <div className="hrms-bottom-sheet-handle-wrap" onClick={() => setMobileOpen(false)}>
+                            <span className="hrms-bottom-sheet-handle" />
                         </div>
-                    )}
-                    {actions && (
-                        <div className="d-flex flex-wrap align-items-center pt-2" style={{ gap: '8px', borderTop: '1px solid #F1F5F9' }}>
-                            {actions}
+
+                        <div className="hrms-bottom-sheet-header">
+                            <div className="d-flex align-items-center" style={{ gap: '8px' }}>
+                                <span className="hrms-bottom-sheet-icon">
+                                    <FiSliders size={15} />
+                                </span>
+                                <div>
+                                    <div className="hrms-bottom-sheet-title">
+                                        {hasFilters && actions ? 'Filters & Actions' : hasFilters ? 'Filters' : 'Actions'}
+                                    </div>
+                                    <div className="hrms-bottom-sheet-subtitle">
+                                        {badgeCount > 0 ? `${badgeCount} active filter${badgeCount > 1 ? 's' : ''}` : 'Customize your list view'}
+                                    </div>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className="hrms-bottom-sheet-close"
+                                aria-label="Close filters"
+                                onClick={() => setMobileOpen(false)}
+                            >
+                                <FiX size={18} />
+                            </button>
                         </div>
-                    )}
-                </div>
+
+                        <div className="hrms-bottom-sheet-body">
+                            {filters && (
+                                <div className="hrms-bottom-sheet-section">
+                                    <div className="hrms-bottom-sheet-label">Filter Options</div>
+                                    <div className="hrms-bottom-sheet-controls">
+                                        {filters}
+                                    </div>
+                                </div>
+                            )}
+
+                            {actions && (
+                                <div className="hrms-bottom-sheet-section">
+                                    <div className="hrms-bottom-sheet-label">Quick Actions</div>
+                                    <div className="hrms-bottom-sheet-actions">
+                                        {actions}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="hrms-bottom-sheet-footer">
+                            {onClearAll && (
+                                <button
+                                    type="button"
+                                    className="hrms-bottom-sheet-clear"
+                                    onClick={() => {
+                                        onClearAll();
+                                    }}
+                                >
+                                    Clear all
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="btn btn-primary hrms-bottom-sheet-apply"
+                                onClick={() => setMobileOpen(false)}
+                            >
+                                <FiCheck size={16} />
+                                <span>{hasFilters ? 'Apply Filters' : 'Done'}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body
             )}
         </div>
     );

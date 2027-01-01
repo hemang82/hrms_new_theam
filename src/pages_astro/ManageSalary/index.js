@@ -86,7 +86,7 @@ export default function ManageSalary() {
         { key: "0", value: "Permanent" },
         { key: "1", value: "Intern" }
     ];
-    const [internStatus, setInternStatus] = useState(INTERN_FILTER_OPTIONS[0]);
+    const [internStatus, setInternStatus] = useState(INTERN_FILTER_OPTIONS[1]);
 
     const hasInitialLoaded = useRef(false);
 
@@ -109,8 +109,16 @@ export default function ManageSalary() {
         }
     }, []);
 
-    const payrollSummary = useMemo(() => {
+    const filteredSalaryList = useMemo(() => {
         const list = Array.isArray(salaryList) ? salaryList : [];
+        if (!internStatus || internStatus.key === "") return list;
+        if (internStatus.key === "1") return list.filter((row) => row?.is_intern == "1" || row?.is_intern === true);
+        if (internStatus.key === "0") return list.filter((row) => row?.is_intern == "0" || row?.is_intern === false || !row?.is_intern);
+        return list;
+    }, [salaryList, internStatus]);
+
+    const payrollSummary = useMemo(() => {
+        const list = filteredSalaryList;
         let gross = 0;
         let tax = 0;
         let tds = 0;
@@ -122,19 +130,19 @@ export default function ManageSalary() {
             net += Number(row?.payable_salary ?? row?.totalSalary ?? 0) || 0;
         });
         return { gross, tax, tds, net };
-    }, [salaryList]);
+    }, [filteredSalaryList]);
 
     const formatInr = (num) => `₹${Math.round(Number(num) || 0).toLocaleString('en-IN')}`;
 
     const filteredSalaryMobile = useMemo(() => {
-        const list = Array.isArray(salaryList) ? salaryList : [];
+        const list = filteredSalaryList;
         const q = globalFilterValue.trim().toLowerCase();
         if (!q) return list;
         return list.filter((row) =>
             String(row?.name || '').toLowerCase().includes(q) ||
             String(row?.employee_id || '').toLowerCase().includes(q)
         );
-    }, [salaryList, globalFilterValue]);
+    }, [filteredSalaryList, globalFilterValue]);
 
     const handleStatus = async (id, changeChecked) => {
         setis_load(true)
@@ -790,15 +798,15 @@ export default function ManageSalary() {
                                 tone: employeeStatus?.key === '1' ? 'red' : 'green',
                                 dotColor: employeeStatus?.key === '1' ? '#DC2626' : '#059669',
                             },
-                            ...(internStatus?.key
+                            ...(internStatus?.key && internStatus.key !== '0'
                                 ? [{
                                     key: 'type',
                                     label: internStatus.value,
                                     tone: 'teal',
                                     onRemove: () => {
                                         setFirst(0);
-                                        setInternStatus(INTERN_FILTER_OPTIONS[0]);
-                                        onChangeApiCalling({ is_intern: "" });
+                                        setInternStatus(INTERN_FILTER_OPTIONS[1]);
+                                        onChangeApiCalling({ is_intern: "0" });
                                     },
                                 }]
                                 : []),
@@ -810,14 +818,14 @@ export default function ManageSalary() {
                                 }]
                                 : []),
                         ]}
-                        activeFilterCount={(internStatus?.key ? 1 : 0) + (employeeStatus?.key === '1' ? 1 : 0) + 1}
+                        activeFilterCount={(internStatus?.key && internStatus.key !== '0' ? 1 : 0) + (employeeStatus?.key === '1' ? 1 : 0) + 1}
                         onClearAll={() => {
                             setFirst(0);
-                            setInternStatus(INTERN_FILTER_OPTIONS[0]);
+                            setInternStatus(INTERN_FILTER_OPTIONS[1]);
                             setEmployeeStatus(EMPLOYEE_STATUS[0]);
                             const defDate = dayjs().subtract(1, 'month');
                             setStartDate(defDate);
-                            onChangeApiCalling({ is_intern: '', emp_leave_company: EMPLOYEE_STATUS[0]?.key || '0', date: defDate });
+                            onChangeApiCalling({ is_intern: '0', emp_leave_company: EMPLOYEE_STATUS[0]?.key || '0', date: defDate });
                         }}
                     />
 
@@ -927,7 +935,7 @@ export default function ManageSalary() {
                             <div className="card p-0 overflow-hidden">
                                 <div className="table-responsive">
                                     <DataTable
-                                        value={salaryList || []}
+                                        value={filteredSalaryList}
                                         paginator
                                         first={first}
                                         rows={perPage}
@@ -964,12 +972,12 @@ export default function ManageSalary() {
                                                 description="Try selecting another month, employee type, or status."
                                                 onReset={() => {
                                                     setFirst(0);
-                                                    setInternStatus(INTERN_FILTER_OPTIONS[0]);
+                                                    setInternStatus(INTERN_FILTER_OPTIONS[1]);
                                                     setEmployeeStatus(EMPLOYEE_STATUS[0]);
                                                     onGlobalFilterChange({ target: { value: '' } });
                                                     const defDate = dayjs().subtract(1, 'month');
                                                     setStartDate(defDate);
-                                                    onChangeApiCalling({ is_intern: '', emp_leave_company: EMPLOYEE_STATUS[0]?.key || '0', date: defDate });
+                                                    onChangeApiCalling({ is_intern: '0', emp_leave_company: EMPLOYEE_STATUS[0]?.key || '0', date: defDate });
                                                 }}
                                             />
                                         }
