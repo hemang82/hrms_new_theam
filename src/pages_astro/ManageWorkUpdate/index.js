@@ -22,6 +22,7 @@ import { Controller, useForm } from 'react-hook-form';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
 import ReactQuill from 'react-quill-new';
@@ -337,7 +338,19 @@ export default function ManageWorkUpdate() {
                                         }
                                         sortField={sortField}
                                         sortOrder={sortOrder}
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Daily work update not found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No work updates found"
+                                                description="Try clearing your search or selected date range."
+                                                onReset={() => {
+                                                    setStartDate(null);
+                                                    setEndDate(null);
+                                                    setFirst(0);
+                                                    onGlobalFilterChange({ target: { value: '' } });
+                                                    onChangeApiCalling({ start_date: null, end_date: null });
+                                                }}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="id"

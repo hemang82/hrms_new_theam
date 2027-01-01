@@ -25,6 +25,7 @@ import { FaDownload } from 'react-icons/fa';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 
 export default function ManageSalary() {
 
@@ -952,7 +953,21 @@ export default function ManageSalary() {
                                         }
                                         sortField={sortField}
                                         sortOrder={sortOrder}
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>No Salary found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No salary records found"
+                                                description="Try selecting another month, employee type, or status."
+                                                onReset={() => {
+                                                    setFirst(0);
+                                                    setInternStatus(INTERN_FILTER_OPTIONS[0]);
+                                                    setEmployeeStatus(EMPLOYEE_STATUS[0]);
+                                                    onGlobalFilterChange({ target: { value: '' } });
+                                                    const defDate = dayjs().subtract(1, 'month');
+                                                    setStartDate(defDate);
+                                                    onChangeApiCalling({ is_intern: '', emp_leave_company: EMPLOYEE_STATUS[0]?.key || '0', date: defDate });
+                                                }}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="name"

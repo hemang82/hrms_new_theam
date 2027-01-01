@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { FiMail, FiLock, FiCheck } from 'react-icons/fi';
+import { FiMail, FiLock, FiCheck, FiClock, FiFileText } from 'react-icons/fi';
 import * as API from '../../../utils/api.services';
 import { loginRedirection, textValidation } from '../../../config/commonFunction';
 import Constatnt, { Codes } from '../../../config/constant';
@@ -173,22 +173,35 @@ const Login = () => {
                                 flex: 1,
                                 padding: '18px',
                                 borderRadius: '14px',
-                                backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                                backgroundColor: 'rgba(255, 255, 255, 0.11)',
                                 border: '1px solid rgba(255, 255, 255, 0.22)',
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: '6px',
+                                gap: '10px',
                             }}
                         >
-                            <span style={{ fontSize: '12px', fontWeight: 600, color: '#D9EDF5' }}>
-                                Today Attendance
+                            <span
+                                style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    borderRadius: '10px',
+                                    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#FFFFFF',
+                                }}
+                            >
+                                <FiClock size={18} />
                             </span>
-                            <span style={{ fontSize: '28px', fontWeight: 600, color: '#FFFFFF', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-                                94.2%
-                            </span>
-                            <span style={{ fontSize: '11px', fontWeight: 600, color: '#6EE7B7' }}>
-                                ↑ 59 / 68 Present Today
-                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <span style={{ fontSize: '15px', fontWeight: 600, color: '#FFFFFF', letterSpacing: '-0.01em' }}>
+                                    Attendance &amp; Leave
+                                </span>
+                                <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#D9EDF5', lineHeight: '19px' }}>
+                                    Track daily check-ins, work hours, settlements, and leave approvals seamlessly.
+                                </span>
+                            </div>
                         </div>
 
                         <div
@@ -196,22 +209,35 @@ const Login = () => {
                                 flex: 1,
                                 padding: '18px',
                                 borderRadius: '14px',
-                                backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                                backgroundColor: 'rgba(255, 255, 255, 0.11)',
                                 border: '1px solid rgba(255, 255, 255, 0.22)',
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: '6px',
+                                gap: '10px',
                             }}
                         >
-                            <span style={{ fontSize: '12px', fontWeight: 600, color: '#D9EDF5' }}>
-                                Monthly Payroll
+                            <span
+                                style={{
+                                    width: '36px',
+                                    height: '36px',
+                                    borderRadius: '10px',
+                                    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#FFFFFF',
+                                }}
+                            >
+                                <FiFileText size={18} />
                             </span>
-                            <span style={{ fontSize: '28px', fontWeight: 600, color: '#FFFFFF', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-                                ₹24.8L
-                            </span>
-                            <span style={{ fontSize: '11px', fontWeight: 600, color: '#D9EDF5' }}>
-                                Processed for Nov 2026
-                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <span style={{ fontSize: '15px', fontWeight: 600, color: '#FFFFFF', letterSpacing: '-0.01em' }}>
+                                    Payroll &amp; Tax Suite
+                                </span>
+                                <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#D9EDF5', lineHeight: '19px' }}>
+                                    Generate monthly salary slips with Tax, TDS, and employee bank records.
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -362,13 +388,6 @@ const Login = () => {
                                 >
                                     Password
                                 </label>
-                                <span
-                                    style={{ fontSize: '12px', fontWeight: 600, color: '#1F7494', opacity: 0.9 }}
-                                    title="Contact administrator to reset password"
-                                >
-                                    <span className="d-none d-lg-inline">Forgot password?</span>
-                                    <span className="d-lg-none">Forgot?</span>
-                                </span>
                             </div>
                             <div
                                 className="d-flex align-items-center justify-content-between"
@@ -454,7 +473,7 @@ const Login = () => {
                                 onClick={() => setRememberMe((prev) => !prev)}
                                 style={{ fontSize: '13px', fontWeight: 500, color: '#334155', cursor: 'pointer' }}
                             >
-                                Keep me signed in for 30 days
+                                Keep me signed in 
                             </span>
                         </div>
 

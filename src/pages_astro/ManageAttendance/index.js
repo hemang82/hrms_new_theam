@@ -37,6 +37,7 @@ import { FaDownload } from 'react-icons/fa';
 import { FiCalendar, FiRotateCcw } from 'react-icons/fi';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -1090,7 +1091,13 @@ export default function ManageAttendance() {
                                                 </div>
                                             </div>
                                         }
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Attendance Not Found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No attendance records found"
+                                                description="No entries match the selected employee, type, or date range."
+                                                onReset={() => { setFirst(0); restFunction(dayjs().startOf("month"), dayjs()); }}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="name"

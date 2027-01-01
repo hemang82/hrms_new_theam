@@ -16,6 +16,15 @@ const nextConfig: NextConfig = {
     unoptimized: true,
     disableStaticImages: true,
   },
+  async redirects() {
+    return [
+      {
+        source: '/favicon.ico',
+        destination: '/dist/images/logos/hrms_icon.png',
+        permanent: true,
+      },
+    ];
+  },
   env: {
     APP_NAME: process.env.APP_NAME ?? '',
     PUBLIC_URL: process.env.PUBLIC_URL ?? '',

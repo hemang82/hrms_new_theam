@@ -23,6 +23,7 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import 'dayjs/locale/en'; // or your locale
@@ -579,7 +580,20 @@ export default function AssignTaskList() {
                                                 </div>
                                             </div>
                                         }
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Ticket Not Found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No tickets found"
+                                                description="Try changing your project filter, search query, or dates."
+                                                onReset={() => {
+                                                    setStartDate(null);
+                                                    setEndDate(null);
+                                                    setSelectedOption({});
+                                                    setFirst(0);
+                                                    onGlobalFilterChange({ target: { value: '' } });
+                                                    updatedData(ticketList);
+                                                }}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="id"
@@ -752,284 +766,6 @@ export default function AssignTaskList() {
             </div>
             {
                 assignTaskViewModal && (
-                    <div className="modal-backdrop fade show"></div>
-                )
-            }
-
-            <div className={`modal custom-modal  ${projectEditModal ? "fade show d-block " : "d-none"}`}
-                id="addnotesmodal" tabIndex={-1} role="dialog" aria-labelledby="addnotesmodalTitle" aria-hidden="true">
-                <div className="modal-dialog modal-md modal-dialog-centered" role="document" >
-                    <div className="modal-content border-0">
-                        <div className="modal-header bg-primary" style={{ borderRadius: '10px 10px 0px 0px' }}>
-                            <h3 className="modal-title fs-5">{projectEditModal ? 'Edit Attendance Details' : 'Add Attendance Details'} </h3>
-                            <button type="button" className="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onClick={() => { closeAttendanceModel() }} />
-                        </div>
-
-                        <div className="modal-body">
-                            <div className="row">
-                                {
-                                    selectedEmployee &&
-                                    <div className="col-12 justify-content-center">
-                                        <div className="mb-3">
-                                            <div className="row">
-                                                {[
-                                                    // { label: "Employee Id", value: selectedEmployee?.employee_id },
-                                                    // { label: "Name", value: selectedEmployee?.name },
-                                                    // { label: "Gender", value: selectedEmployee?.gender == "M" ? "Male" : selectedEmployee?.gender == "F" ? "Female" : "Other" },
-                                                    { label: "Work Hours", value: getWorkingHours(watch('checkIn') ? dayjs(watch('checkIn')).format("HH:mm:ss") : 0, dayjs(watch('checkOut') || dayjs()).format("HH:mm:ss"), getBreakMinutes(watch('breaks') || 0)) || 0 },
-                                                    { label: "Total Break", value: getBreakMinutes(watch('breaks')) + 'm' || '-' },
-                                                ].map((item, index) => (
-                                                    <div className='col-12 col-sm-6'>
-                                                        <div key={index} className="card border-1 zoom-in them-light shadow-sm m-1 ">
-                                                            <div className="card-body text-center m-1 p-1">
-                                                                <p className="fw-semibold fs-4 text-custom-theam ">{item.label}</p>
-                                                                <h5 className="fw-semibold text-dark mb-0 fs-5">
-                                                                    {item.value || '-'}
-                                                                </h5>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-                            <form onSubmit={handleSubmit(onSubmitData)}>
-                                <div className='row col-12 col-md-12 '>
-                                    <div className="mb-3">
-                                        <label htmlFor="gender1" className="form-label fw-semibold">
-                                            Select Employee<span className="text-danger ms-1">*</span>
-                                        </label>
-                                        <Controller
-                                            name={AstroInputTypesEnum.EMPLOYEE}
-                                            control={control}
-                                            rules={{ required: "Select employee" }}
-                                            render={({ field }) => (
-                                                <ThemeSelect
-                                                    id="gender1"
-                                                    name={field.name}
-                                                    value={field.value ?? ''}
-                                                    onBlur={field.onBlur}
-                                                    placeholder="Select employee"
-                                                    isInvalid={Boolean(errors[AstroInputTypesEnum.EMPLOYEE])}
-                                                    onChange={(e) => {
-                                                        field.onChange(e);
-                                                        const selectedId = e.target.value;
-                                                        const selectedObj = customerList.find((c) => String(c.id) === String(selectedId));
-                                                        setSelectedEmployee(selectedObj || null);
-                                                        setValue(AstroInputTypesEnum?.EMPLOYEE_ID, selectedObj?.id || '');
-                                                    }}
-                                                >
-                                                    <option value="">Select employee</option>
-                                                    {selectOptionCustomer(customerList)}
-                                                </ThemeSelect>
-                                            )}
-                                        />
-                                        <label className="errorc ps-1 pt-1">
-                                            {errors[AstroInputTypesEnum.EMPLOYEE]?.message}
-                                        </label>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <div className="col-12 ">
-                                            <label htmlFor="dob1" className="form-label fw-semibold">
-                                                Date <span className="text-danger ms-1">*</span>
-                                            </label>
-                                            <Controller
-                                                name="dob1"
-                                                control={control}
-                                                rules={{ required: "Date is required" }}
-                                                render={({ field }) => (
-                                                    <DatePicker
-                                                        id="dob1"
-                                                        picker="date"
-                                                        className="form-control custom-datepicker w-100"
-                                                        format={DateFormat?.DATE_FORMAT} // ✅ change format as needed
-                                                        value={field.value ? dayjs(field.value, DateFormat?.DATE_FORMAT) : null}
-                                                        // onChange={(date) => field.onChange(date ? date.toISOString() : null)}                                                        allowClear={false}
-                                                        onChange={(date) => field.onChange(date ? dayjs(date).format(DateFormat?.DATE_FORMAT) : null)}
-                                                    />
-                                                )}
-                                            />
-
-                                            {/* ✅ Error Message */}
-                                            {errors.dob1 && (
-                                                <small className="text-danger">{errors.dob1.message}</small>
-                                            )}
-                                        </div>
-                                    </div>
-
-
-                                    <div className="mb-3">
-                                        <div className='row'>
-                                            <div className="col-12 col-md-6">
-                                                <label htmlFor="checkIn" className="form-label fw-semibold">
-                                                    Check In Time <span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <Controller
-                                                    name="checkIn"
-                                                    control={control}
-                                                    rules={{ required: "Check In time is required" }}
-                                                    render={({ field }) => (
-                                                        <DatePicker
-                                                            {...field}
-                                                            id="checkIn"
-                                                            className="form-control custom-datepicker w-100"
-                                                            picker="time"
-                                                            format={TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT}
-                                                            value={field.value}
-                                                            onChange={(time) => field.onChange(time)}
-                                                            allowClear={false}
-                                                        />
-                                                    )}
-                                                />
-                                                {errors.checkIn && (
-                                                    <span className="text-danger small">{errors.checkIn.message}</span>
-                                                )}
-                                            </div>
-                                            <div className="col-12 col-md-6">
-                                                <label htmlFor="checkOut" className="form-label fw-semibold">
-                                                    Check Out Time <span className="text-danger ms-1">*</span>
-                                                </label>
-                                                <Controller
-                                                    name="checkOut"
-                                                    control={control}
-                                                    rules={{ required: "Check Out time is required" }}
-                                                    render={({ field }) => (
-                                                        <DatePicker
-                                                            {...field}
-                                                            id="checkOut"
-                                                            className="form-control custom-datepicker w-100"
-                                                            picker="time"
-                                                            format={TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT}
-                                                            value={field.value}
-                                                            onChange={(time) => field.onChange(time)}
-                                                            allowClear={false}
-                                                        />
-                                                    )}
-                                                />
-                                                {errors.checkOut && (
-                                                    <span className="text-danger small">{errors.checkOut.message}</span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        {fields.map((field, index) => (
-                                            <div className="row g-3 mb-3" key={field.id}>
-
-                                                <div className={`col-12  ${fields.length > 1 ? 'col-md-5' : 'col-md-6'}`}>
-                                                    <label
-                                                        htmlFor={`breaks[${index}].start`}
-                                                        className="form-label fw-semibold"
-                                                    >
-                                                        Break In Time <span className="text-danger">*</span>
-                                                    </label>
-
-                                                    <Controller
-                                                        name={`breaks.${index}.start`}
-                                                        control={control}
-                                                        rules={{ required: "Break In is required" }}
-                                                        render={({ field, fieldState: { error } }) => (
-                                                            <>
-                                                                <DatePicker
-                                                                    id={`breakIn-${index}`}
-                                                                    className="form-control custom-datepicker w-100"
-                                                                    picker="time"
-                                                                    format={TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT}
-                                                                    value={field.value ? dayjs(field.value, TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT) : null}
-                                                                    onChange={(time) =>
-                                                                        field.onChange(time ? dayjs(time).format(TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT) : null)
-                                                                    }
-                                                                    allowClear={false}
-                                                                />
-                                                                {error && (
-                                                                    <small className="text-danger">{error.message}</small>
-                                                                )}
-                                                            </>
-                                                        )}
-                                                    />
-                                                </div>
-
-                                                <div className="col-12 col-md-6">
-                                                    <label
-                                                        htmlFor={`breaks[${index}].end`}
-                                                        className="form-label fw-semibold"
-                                                    >
-                                                        Break Out Time <span className="text-danger">*</span>
-                                                    </label>
-
-                                                    <Controller
-                                                        name={`breaks.${index}.end`}
-                                                        control={control}
-                                                        rules={{ required: "Break Out is required" }}
-                                                        render={({ field, fieldState: { error } }) => (
-                                                            <>
-                                                                <DatePicker
-                                                                    id={`breakOut-${index}`}
-                                                                    className="form-control custom-datepicker w-100"
-                                                                    picker="time"
-                                                                    format={TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT}
-                                                                    value={field.value ? dayjs(field.value, TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT) : null}
-                                                                    onChange={(time) =>
-                                                                        field.onChange(time ? dayjs(time).format(TimeFormat?.TIME_WITH_SECONDS_12_HOUR_FORMAT) : null)
-                                                                    }
-                                                                    allowClear={false}
-                                                                />
-                                                                {error && (
-                                                                    <small className="text-danger">{error.message}</small>
-                                                                )}
-                                                            </>
-                                                        )}
-                                                    />
-                                                </div>
-
-                                                {fields.length > 1 && (
-                                                    <div className="col-12 col-md-1 d-flex align-items-end">
-                                                        <button
-                                                            type="button"
-                                                            className="btn text-white bg-danger btn-sm mb-1"
-                                                            style={{ border: "1px solid transparent" }}
-                                                            onMouseEnter={(e) =>
-                                                                (e.currentTarget.style.border = "1px solid #fa896b")
-                                                            }
-                                                            onMouseLeave={(e) =>
-                                                                (e.currentTarget.style.border = "1px solid transparent")
-                                                            }
-                                                            onClick={() => remove(index)}
-                                                        >
-                                                            <IoClose />
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))}
-
-                                        {/* ✅ Add Break Row */}
-                                        <button
-                                            type="button"
-                                            className="btn btn-primary"
-                                            onClick={() => append({ start: null, end: null })}
-                                        >
-                                            + Add Break
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="modal-footer justify-content-center mb-3">
-
-                                    <button type='button' className="btn btn-danger m-2" onClick={() => { closeAttendanceModel(); }}>Cancel</button>
-                                    <button type='submit' className="btn btn-primary" >Submit</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div >
-            {
-                projectEditModal && (
                     <div className="modal-backdrop fade show"></div>
                 )
             }

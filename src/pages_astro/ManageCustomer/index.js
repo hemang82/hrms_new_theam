@@ -21,6 +21,7 @@ import dayjs from 'dayjs';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 
 export default function ManageCoustomer() {
 
@@ -492,7 +493,19 @@ export default function ManageCoustomer() {
                                         </div>
                                     </div>
                                 }
-                                emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>No Employee found.</span>}
+                                emptyMessage={
+                                    <EmptyState
+                                        title="No employees found"
+                                        description="Try adjusting your search, type, department, or status filter."
+                                        onReset={() => {
+                                            setInternFilter('all');
+                                            setDeptFilter('all');
+                                            onGlobalFilterChange({ target: { value: '' } });
+                                            setEmployeeStatus(EMPLOYEE_STATUS[0]);
+                                            onChangeApiCalling(EMPLOYEE_STATUS[0]);
+                                        }}
+                                    />
+                                }
                             >
                                 <Column
                                     field="name"

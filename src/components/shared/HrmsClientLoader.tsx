@@ -1,16 +1,11 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import PageBootLoader from '@/components/ui/PageBootLoader';
 
 const HrmsClientApp = dynamic(() => import('./HrmsClientApp'), {
   ssr: false,
-  loading: () => (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="text-sm font-medium text-[var(--muted-foreground)]">
-        Loading...
-      </div>
-    </div>
-  ),
+  loading: () => <PageBootLoader />,
 });
 
 export default function HrmsClientLoader() {

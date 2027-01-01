@@ -30,6 +30,7 @@ import { BsQuestionOctagon } from 'react-icons/bs';
 import { Container, Row, Col, Card, Button } from 'react-bootstrap';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ThemeSelect from '../../components/ui/ThemeSelect';
+import EmptyState from '../../components/ui/EmptyState';
 import { GoDotFill } from 'react-icons/go';
 import { CiCalendarDate } from 'react-icons/ci';
 
@@ -480,7 +481,13 @@ export default function ManageDepartnment() {
                                     </div>
                                 </div>
                             }
-                            emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>No departments found.</span>}
+                            emptyMessage={
+                                <EmptyState
+                                    title="No departments found"
+                                    description="No departments match your search. Try clearing the search filter."
+                                    onReset={globalFilterValue ? () => onGlobalFilterChange({ target: { value: '' } }) : undefined}
+                                />
+                            }
                         >
                             <Column
                                 field="id"

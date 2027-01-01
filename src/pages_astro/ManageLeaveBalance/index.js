@@ -23,6 +23,7 @@ import { Controller, useForm } from 'react-hook-form';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar, { StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
@@ -520,7 +521,13 @@ export default function ManageLeaveBalance() {
                                                 </div>
                                             </div>
                                         }
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Leave Balance Not Found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No leave balances found"
+                                                description="Try adjusting your search or employee status filter."
+                                                onReset={globalFilterValue ? () => onGlobalFilterChange({ target: { value: '' } }) : undefined}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="id"

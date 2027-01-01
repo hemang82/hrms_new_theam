@@ -12,7 +12,7 @@
 - **Font Source (`next/font`):** `src/app/layout.tsx` (`Manrope` → `--font-sans`)
 - **UI Library:** `Tailwind CSS v4` *(legacy pages still use AntD / PrimeReact / React Bootstrap)*
 - **Light / Dark Mode Synced:** `[x] Yes (tokens defined)`
-- **Last Global Theme Audit:** `2026-12-31` *(build/tsc/CSS verified; manual logged-in QA pending)* | **Next Due (+48h):** `2027-01-02`
+- **Last Global Theme Audit:** `2027-01-01` *(ExecutiveFilterBar, BrandLogo, frosted glass backdrop, SaaS toasts, PageBootLoader, EmptyState, static favicon; manual logged-in QA pending)* | **Next Due (+48h):** `2027-01-03`
 
 ---
 
@@ -20,26 +20,26 @@
 
 | Page / Module | Route | Design Ref | Theme Sync | Font Sync | Responsive (4 BP) | States (L/E/Err) | Status | Last Tested | Next Due (+48h) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
-| Login | `/login` | Figma Phase 1 | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Forgot Password | `/forgot-password` | Figma Phase 1 | `Untested` | `Untested` | `Untested` | `Untested` | `Blocked` | `-` | `-` |
-| Admin Dashboard | `/dashboard` | Figma `5:2` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| My Profile | `/my_profile` | Figma `5:366` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Employee List | `/user_list` | Figma `6:536` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Departments | `/departnment_list` | Figma Phase 1 | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Bank Details | `/bank_details_list` | Figma Phase 1 | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Attendance | `/attendance_list` | Figma `29:5`, `29:248`, `2002:2` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Salary & Payroll | `/salary_list` | Figma `32:2`, `32:219` *(KPI hidden)* | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Leave List & Modals | `/leave_list` | Figma `33:2` + Theme sync | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Add Leave | `/leave_list/add_leave` | Theme sync + `← Back` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Comp Off Requests | `/leave_request_list` | Figma `33:2` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Leave Balance | `/leave_balance_list` | Figma `33:323` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Projects | `/list_project` | Figma `2003:5` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Assigned Tasks | `/list_assign_task` | Figma `2003:177` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Tickets | `/list_ticket` | Phase 3 Tokens *(MCP limit)* | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Daily Work Updates | `/list_daily_work_update` | Phase 3 Tokens *(MCP limit)* | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Holidays | `/holidays_list` | Phase 3 Tokens *(MCP limit)* | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Saturday Schedule | `/saterday_list` | Phase 3 Tokens *(MCP limit)* | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
-| Admin Logs | `/admin_logs` | Phase 3 Tokens *(MCP limit)* | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2026-12-31` | `2027-01-02` |
+| Login | `/login` | Figma Phase 1 *(info cards)* | `Pass` | `Pass` | `Pass` | `Pass` | `Pass` | `2027-01-01` | `2027-01-03` |
+| Forgot Password | `/forgot-password` | Removed from Login UI | `Untested` | `Untested` | `Untested` | `Untested` | `Blocked` | `-` | `-` |
+| Admin Dashboard | `/dashboard` | Figma `5:2` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| My Profile | `/my_profile` | Figma `5:366` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Employee List | `/user_list` | Figma `6:536` + Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Departments | `/departnment_list` | Figma Phase 1 + Teal Modal | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Bank Details | `/bank_details_list` | Figma Phase 1 + Teal Modal | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Attendance | `/attendance_list` | Figma `29:5`, `29:248`, Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Salary & Payroll | `/salary_list` | Figma `32:2`, Breakdown Modal | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Leave List & Modals | `/leave_list` | Figma `33:2` + Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Add Leave | `/leave_list/add_leave` | Theme sync + `BackLink` | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Comp Off Requests | `/leave_request_list` | Figma `33:2` + Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Leave Balance | `/leave_balance_list` | Figma `33:323` + Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Projects | `/list_project` | Figma `2003:5` + Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Assigned Tasks | `/list_assign_task` | Figma `2003:177` + Tinted Pills | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Tickets | `/list_ticket` | Phase 3 Tokens + Tinted Pills | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Daily Work Updates | `/list_daily_work_update` | Phase 3 Tokens + Exec Bar | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Holidays | `/holidays_list` | Phase 3 Border-Only Cards | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Saturday Schedule | `/saterday_list` | Phase 3 2-Col Grid | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
+| Admin Logs | `/admin_logs` | Phase 3 Tokens + EmptyState | `Pass` | `Pass` | `Needs QA` | `Pass` | `Needs Sync` | `2027-01-01` | `2027-01-03` |
 
 *Note:* `Needs Sync` indicates code + `tsc --noEmit` + `next build` passed; manual logged-in visual verification at `375 / 768 / 1280 / 1440px` is pending (sandbox browser has no login credentials). `/forgot-password` unauthenticated route wiring is pending.
 

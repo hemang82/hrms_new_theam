@@ -21,6 +21,7 @@ import { DateFormat, EMPLOYEE_STATUS, STATUS_COLORS, TimeFormat } from '../../co
 import { IoAddCircleOutline } from 'react-icons/io5';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
+import EmptyState from '../../components/ui/EmptyState';
 import dayjs from 'dayjs';
 
 export default function ManageSalary() {
@@ -332,7 +333,13 @@ export default function ManageSalary() {
                                         }
                                         sortField={sortField}
                                         sortOrder={sortOrder}
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>No Logs found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No admin logs found"
+                                                description="No audit entries match your search query."
+                                                onReset={globalFilterValue ? () => { setFirst(0); setGlobalFilterValue(''); } : undefined}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="id"

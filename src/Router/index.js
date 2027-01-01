@@ -4,22 +4,40 @@ import { useSelector } from 'react-redux';
 import Constatnt from '../config/constant';
 import { PATHS } from './PATHS.js';
 
+import TopProgressBar from '../components/ui/TopProgressBar';
+import Login from "../legacy_pages/auth/Login";
+import DashboardLayout from "../layout/DashbordLayout";
+
 export const Loadable = (Component) => (props) => {
     return (
-        <Suspense>
+        <Suspense
+            fallback={
+                <div
+                    style={{
+                        minHeight: '50vh',
+                        padding: '24px',
+                        backgroundColor: '#F6F8FA',
+                    }}
+                >
+                    <div className="hrms-card" style={{ padding: '24px', borderRadius: '16px' }}>
+                        <div className="hrms-skeleton" style={{ width: '180px', height: '18px', marginBottom: '16px' }} />
+                        <div className="d-flex flex-column" style={{ gap: '12px' }}>
+                            <div className="hrms-skeleton" style={{ width: '100%', height: '42px' }} />
+                            <div className="hrms-skeleton" style={{ width: '92%', height: '42px' }} />
+                            <div className="hrms-skeleton" style={{ width: '86%', height: '42px' }} />
+                        </div>
+                    </div>
+                </div>
+            }
+        >
             <Component {...props} />
         </Suspense>
     );
 };
 
-const Spinner = Loadable(lazy(() => import("../component/Spinner")));
-import TopProgressBar from '../components/ui/TopProgressBar';
-const Login = Loadable(lazy(() => import("../legacy_pages/auth/Login")));
 const PageNotFound = Loadable(lazy(() => import("./PageNotFound")));
 const MyProfile = Loadable(lazy(() => import("../pages_astro/MyProfile/index.js")));
 const ChangePassword = Loadable(lazy(() => import("../pages_astro/MyProfile/ChangePassword.js")));
-
-const DashboardLayout = Loadable(lazy(() => import("../layout/DashbordLayout")));
 
 const Dashboard = Loadable(lazy(() => import("../pages_astro/Dashbord/Index.js")));
 
@@ -75,9 +93,8 @@ const Router = () => {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const { isLoading, bootLoading, bootDone, bgLoadingCount } = useSelector((state) => state.masterslice);
+    const { isLoading, bootLoading, bgLoadingCount } = useSelector((state) => state.masterslice);
     const isAnyLoading = isLoading || bootLoading || bgLoadingCount > 0;
-    const showFirstBootSpinner = bootLoading && !bootDone;
     let islogin = localStorage.getItem(Constatnt.LOGIN_KEY);
     const token = localStorage.getItem(Constatnt.ACCESS_TOKEN_KEY);
 
@@ -104,7 +121,6 @@ const Router = () => {
         return (
             <>
                 <TopProgressBar active={isAnyLoading} />
-                {showFirstBootSpinner && <Spinner isActive message={'Loading workspace...'} />}
 
                 <Routes>
                     <Route element={<DashboardLayout />}>

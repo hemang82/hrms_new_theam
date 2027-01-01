@@ -10,7 +10,7 @@
 - **Env Validated** (`src/config/env.ts` — Zod, no secrets in `NEXT_PUBLIC_*`): `[ ] Pending`
 - **Routes Centralized** (`src/config/routes.ts`): `[x] Pass`
 - **Auth & 401 Handler Active:** `[x] Pass` *(in `src/lib/axios.ts`; verify backend cookie vs bearer token during auth migration)*
-- **Last Global Smoke Check:** `2026-12-31` *(`tsc --noEmit` + `next build` PASS; `First Load JS: 106 kB`)* | **Next Due (+48h):** `2027-01-02`
+- **Last Global Smoke Check:** `2027-01-01` *(`tsc --noEmit` + `next build` PASS; `First Load JS: 106 kB`; 7 extra API calls & 4 real bugs fixed)* | **Next Due (+48h):** `2027-01-03`
 
 ---
 
@@ -19,22 +19,22 @@
 | Page / Module | Route | Happy Path | Validation (Zod) | API & Errors | Auth / 401 | Edge Cases | Console / Net | Status | Last Tested | Next Due (+48h) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
 | Login | `/login` | `Untested` | `Untested` | `Untested` | `Untested` | `Untested` | `Untested` | `Untested` | `-` | `-` |
-| Admin Dashboard | `/dashboard` | `Untested` | `N/A` | `Preserved` | `Untested` | `Untested` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Employees | `/user_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Departments | `/departnment_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Bank Details | `/bank_details_list` | `Untested` | `RHF` | `Bug Fixed` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Attendance | `/attendance_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `HD Short` | `Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Salary & Payroll | `/salary_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Dynamic PDF` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Leave List | `/leave_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Comp Off Requests | `/leave_request_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Invalid Date Fixed` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Leave Balance | `/leave_balance_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Projects | `/list_project` | `Untested` | `RHF` | `Preserved` | `Untested` | `Safe Deadline` | `className Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Assigned Tasks | `/list_assign_task` | `Untested` | `RHF` | `Fetch Fixed` | `Untested` | `Safe Due Date` | `className Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Tickets | `/list_ticket` | `Untested` | `RHF` | `Thunk Fixed` | `Untested` | `Rows 15` | `className Fixed` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Daily Work Updates | `/list_daily_work_update` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Holidays | `/holidays_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `STALE_MS` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Saturday Schedule | `/saterday_list` | `Untested` | `N/A` | `Preserved` | `Untested` | `Toggle Preserved` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
-| Admin Logs | `/admin_logs` | `Untested` | `N/A` | `Preserved` | `Untested` | `Rows 15` | `Untested` | `Untested` | `2026-12-31` | `2027-01-02` |
+| Admin Dashboard | `/dashboard` | `Untested` | `N/A` | `Key Fixed` | `Untested` | `Untested` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Employees | `/user_list` | `Untested` | `RHF` | `Refresh Fixed` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Departments | `/departnment_list` | `Untested` | `RHF` | `Trimmed` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Bank Details | `/bank_details_list` | `Untested` | `RHF` | `Bug Fixed` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Attendance | `/attendance_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Eye Mobile Fixed` | `Fixed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Salary & Payroll | `/salary_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `View Modal + PDF` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Leave List | `/leave_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Comp Off Requests | `/leave_request_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `Invalid Date Fixed` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Leave Balance | `/leave_balance_list` | `Untested` | `RHF` | `Loader Fixed` | `Untested` | `Rows 15` | `Fixed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Projects | `/list_project` | `Untested` | `RHF` | `Trimmed` | `Untested` | `Safe Deadline` | `Dead Modal Removed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Assigned Tasks | `/list_assign_task` | `Untested` | `RHF` | `Soft Update` | `Untested` | `Safe Due Date` | `Dead Modal Removed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Tickets | `/list_ticket` | `Untested` | `RHF` | `Trimmed` | `Untested` | `Rows 15` | `Dead Modal Removed` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Daily Work Updates | `/list_daily_work_update` | `Untested` | `RHF` | `Preserved` | `Untested` | `Rows 15` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Holidays | `/holidays_list` | `Untested` | `RHF` | `Preserved` | `Untested` | `STALE_MS` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Saturday Schedule | `/saterday_list` | `Untested` | `N/A` | `Preserved` | `Untested` | `Toggle Preserved` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
+| Admin Logs | `/admin_logs` | `Untested` | `N/A` | `Dead Fn Removed` | `Untested` | `Rows 15` | `Untested` | `Untested` | `2027-01-01` | `2027-01-03` |
 
 *Allowed Status values:* `Pass` | `Fail` | `Blocked` | `Untested` | `N/A`
 

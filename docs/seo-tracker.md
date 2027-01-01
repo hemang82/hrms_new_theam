@@ -10,7 +10,7 @@
 - **Metadata Helper (`src/lib/seo.ts` — `buildPageMetadata` + `safeJsonLd`):** `[x] Pass`
 - **`src/app/sitemap.ts` Active & Valid (public URLs only):** `[x] Pass`
 - **`src/app/robots.ts` Active & Valid (blocks `/api/`, private routes):** `[x] Pass`
-- **Last Global SEO Audit:** `2026-12-31` *(private admin panel — `First Load JS: 106 kB`, dynamic `exceljs`/`jspdf` imports, `35` unused deps removed)* | **Next Due (+48h):** `2027-01-02`
+- **Last Global SEO Audit:** `2027-01-01` *(`/favicon.ico` redirect to `hrms_icon.png` added in `next.config.ts`, stale CRA `public/index.html` + `public/robots.txt` removed, `First Load JS: 106 kB`)* | **Next Due (+48h):** `2027-01-03`
 
 ---
 

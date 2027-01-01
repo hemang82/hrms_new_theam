@@ -22,6 +22,7 @@ import { Controller, useForm } from 'react-hook-form';
 import ThemeSelect from '../../../components/ui/ThemeSelect';
 import TableSkeleton from '../../../components/ui/TableSkeleton';
 import ExecutiveFilterBar, { SegmentedControl } from '../../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../../components/ui/EmptyState';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
@@ -492,7 +493,17 @@ export default function ManageCoustomer() {
                                                 </div>
                                             </div>
                                         }
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Leave Request Not Found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No comp off requests found"
+                                                description="Try switching status tabs or clearing your search."
+                                                onReset={() => {
+                                                    setStatusFilterTab('all');
+                                                    setFirst(0);
+                                                    onGlobalFilterChange({ target: { value: '' } });
+                                                }}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="name"

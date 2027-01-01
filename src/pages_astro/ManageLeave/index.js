@@ -23,6 +23,7 @@ import { Controller, useForm } from 'react-hook-form';
 import ThemeSelect from '../../components/ui/ThemeSelect';
 import TableSkeleton from '../../components/ui/TableSkeleton';
 import ExecutiveFilterBar, { SegmentedControl, StatusFilterPill } from '../../components/ui/ExecutiveFilterBar';
+import EmptyState from '../../components/ui/EmptyState';
 import { DatePicker, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
@@ -566,7 +567,21 @@ export default function ManageCoustomer() {
                                                 </div>
                                             </div>
                                         }
-                                        emptyMessage={<span style={{ textAlign: 'center', display: 'block', padding: '24px', color: '#64748B' }}>Leave Not Found.</span>}
+                                        emptyMessage={
+                                            <EmptyState
+                                                title="No leave entries found"
+                                                description="Try adjusting your leave status, employee status, or date range."
+                                                onReset={() => {
+                                                    setStartDate(null);
+                                                    setEndDate(null);
+                                                    setFirst(0);
+                                                    handleSelect(ALLSTATUS_LIST[0]);
+                                                    onGlobalFilterChange({ target: { value: '' } });
+                                                    setEmployeeStatus(EMPLOYEE_STATUS[0]);
+                                                    onChangeApiCalling(EMPLOYEE_STATUS[0]);
+                                                }}
+                                            />
+                                        }
                                     >
                                         <Column
                                             field="name"

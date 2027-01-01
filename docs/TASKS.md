@@ -14,8 +14,8 @@
 - **Legacy Views:** `src/pages_astro/`, `src/legacy_pages/` *(renamed from `src/pages/`)*, `src/Router/`, `src/Store/`
 - **Design Tokens:** `src/app/globals.css` (`#1F7494` primary, `#134E65` dark, `#EAF4F8` soft light, `#F6F8FA` canvas, `--border-theme-soft`, `--border-theme-menu`)
 - **Font:** `Manrope` (`next/font/google` in `src/app/layout.tsx`, SemiBold `600`)
-- **Sidebar / Header:** Compact `212px` sidebar (`LuCalendarOff` Leave icon, full logout card) + unified `72px` header with auto `← Back` on inner pages
-- **Performance:** Global `Spinner` ONLY on first boot (`bootLoading && !bootDone`); `TopProgressBar` + per-slice `TableSkeleton` + `STALE_MS = 15s` SWR cache; `Rows: 10/15/50/100` (default **`15`**); `First Load JS: 106 kB` (`next build ~12.7s`)
+- **Sidebar / Header:** Compact `224px` sidebar (`Department` & `Bank Details` under `Workspace`, `LuCalendarOff` Leave icon, crisp `BrandLogo` vector wordmark, full logout card) + clean `72px` header (`Search pages...` + Profile avatar; `Quick Add`, `Bell` & duplicate `Back` removed)
+- **Performance:** Seamless single `PageBootLoader` (`#F6F8FA`) + `TopProgressBar` + per-slice `TableSkeleton` + `EmptyState` + `STALE_MS = 15s` SWR cache; `Rows: 10/15/50/100` (default **`15`**); `First Load JS: 106 kB` (`src` `2.33 MB`, `public` `25.29 MB`, `node_modules` `694.83 MB`)
 - **Chats Since Last `.md` Update:** `0` *(remind user every 5 chats)*
 
 ---
@@ -24,11 +24,10 @@
 - [ ] Manual logged-in browser QA across Phase 1, 2 & 3 screens (hard refresh `Ctrl + Shift + R` at `http://localhost:3000`)
 
 ## Next Up
-- [ ] Polish remaining minor pages if needed: `Birthday List`, `Add Project`, `Add Assign Task`, `Add Ticket`
-- [ ] Wire unauthenticated `/forgot-password` route in `src/Router/index.js`
 - [ ] Re-enable 4 Salary KPI cards in `src/pages_astro/ManageSalary/index.js` once approved
+- [ ] Optional: `Ctrl + K` command palette in `Header/index.js`
+- [ ] Optional: untrack `.env` from Git & move secrets exclusively to Vercel Environment Variables
 - [ ] Optional: revert temporary `--border-theme-soft` / `--border-theme-menu` border tokens if user prefers neutral borders
-- [ ] Optional: share Figma screenshots for `Ticket List`, `Daily Work Update`, `Holidays`, `Saturday`, `Admin Logs` if 1:1 tweaks are needed (Figma Starter MCP limit hit after `2003:5` & `2003:177`)
 
 ## Completed
 - [x] Synced root rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`) & trackers *(2026-12-30)*
@@ -38,7 +37,8 @@
 - [x] **Phase 1 Complete:** Design tokens, Login/Logout, Dashboard, My Profile, Employees, Departments, Bank Details (`Rows: 10/15/50/100` `ThemeSelect`, default `15`) *(2026-12-30/31)*
 - [x] **Phase 2 Complete:** Attendance (`29:5`, `29:248`, `2002:2` modals & `HD Work / Absent` label), Salary (`32:2`, `32:219`, KPI cards commented out), Leave Balance (`33:323`), Comp Off Requests (`33:2`, `Invalid date` fixed), Leave List + redesigned modals + `Add Leave` page (`Eye` first, solid `#059669` `Approve` / outlined `#EF4444` `Reject`) *(2026-12-31)*
 - [x] **Phase 3 Complete:** Projects (`2003:5`), Assigned Tasks (`2003:177`), Tickets, Daily Work Updates, Holidays, Saturday Schedule, Admin Logs (single-row toolbars, mobile cards, `Rows: 10/15/50/100`, default `15`, `TableSkeleton` + `STALE_MS`) *(2026-12-31)*
-- [x] **Global UI & Bug Fixes:** `212px` sidebar, auto `← Back` on inner pages, single-row toolbars + `×` clear button, `.modal-header.bg-primary` `#1F7494` + `.modal-title` `#FFFFFF` overrides, `.hrms-reason-box .quill-output` border fix, `LuCalendarOff` Leave icon, dual-active accordion fix, `updateBankDetailsList` bug, `AssignTaskList` commented fetch bug, `TicketList` wrong thunk bug, `<spna>` / `class=` typos, `lodash/cloneDeep` replacement *(2026-12-31)*
+- [x] **Global UI & Bug Fixes:** `224px` sidebar (`Department` + `Bank Details` in `Workspace`), `BackLink` in-page, `ExecutiveFilterBar` (Option B desktop / Option C mobile) across 11 pages, semantic colored task/ticket status pills, unified `#1F7494` modal headers + `.hrms-modal-flex` pinned footers + light frosted-glass backdrop, trending SaaS `sonner` toasts, crisp `BrandLogo` (`hrms_icon.png` + vector `Manrope`), `DD/MM/YYYY` global date format, ` 🠚` arrows, no-wrap table cells (`...`), exact centered status dots, mobile `Attendance`/`Salary` `Eye` view modals, SaaS sectioned `Add Task`/`Project`/`Ticket` forms *(2026-12-31)*
+- [x] **Vercel Deploy & Polish Pass:** Removed stale CRA `public/index.html`, `robots.txt`, `stylesheet.html`, `.htaccess` (`7787aaa`); updated Login screen (informational feature cards, removed `Forgot password?`, `Keep me signed in`); unified single `PageBootLoader` (eliminated duplicate loaders & white flash); added `/favicon.ico` → `hrms_icon.png` redirect in `next.config.ts`; added branded `EmptyState` across 13 tables; deleted unused legacy files (`SecondHeader.js`, `TestPdf.js`, `Singup/`, `OtpVerification.js`, `EditProfile/`, `Notification/`, `ManageSubAdmin/`) + 3 dead `projectEditModal` blocks; fixed Dashboard `leaveRequestList` key, `LeaveBalance` stuck loader, `AddCustomer` `'0'` refresh, and removed 7 extra API calls *(2027-01-01)*
 
 ## Key Decisions
 - `2026-12-30`: Keep original `Constatnt.APP_LOGO` (`hrmslogo.png`), zero API endpoint or calculation changes, and `react@18.2.0` compatibility.
