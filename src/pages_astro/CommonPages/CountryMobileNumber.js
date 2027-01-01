@@ -79,10 +79,10 @@ const CountryMobileNumber = ({ onChangeMobileNumber, onChangeCountryCode, setDef
     return (
         <>
             <div className='d-flex'>
-                <div class="btn-group me-2">
+                <div className="btn-group me-2">
                     <button
                         type="button"
-                        class="btn btn-light border border-2 dropdown-toggle"
+                        className="btn btn-light border border-2 dropdown-toggle"
                         data-bs-toggle="dropdown"
                         aria-haspopup="true"
                         aria-expanded="false"

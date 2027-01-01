@@ -147,7 +147,7 @@ export const PostComponent = ({ postDetails, customerDetails, is_load, setis_loa
                                                                                             <p className="card-subtitle mb-0 text-muted">Today at 6:30 AM</p>
                                                                                         </div> */}
 
-                                                                        <div className='ms-2'><h6 class="fw-semibold fs-2 mb-0 ">{postDetails?.userDetails?.first_name + ' ' + postDetails?.userDetails?.last_name}</h6><p class="mb-0">{customerDetails?.user_name}</p></div>
+                                                                        <div className='ms-2'><h6 className="fw-semibold fs-2 mb-0 ">{postDetails?.userDetails?.first_name + ' ' + postDetails?.userDetails?.last_name}</h6><p className="mb-0">{customerDetails?.user_name}</p></div>
                                                                         <div className='ms-4'>
                                                                             {/* <button className='btn btn-info fs-2'>Active Post </button> */}
                                                                         </div>

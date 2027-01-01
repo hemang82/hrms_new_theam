@@ -362,7 +362,7 @@ export default function ManageCoustomer() {
     const formatSafeDate = (raw) => {
         if (!raw) return '—';
         const d = dayjs(raw);
-        if (d.isValid()) return d.format(DateFormat?.DATE_FORMAT || 'DD-MM-YYYY');
+        if (d.isValid()) return d.format(DateFormat?.DATE_FORMAT || 'DD/MM/YYYY');
         const m = momentNormalDateFormat(raw, DateFormat?.DATE_DASH_TIME_FORMAT, DateFormat?.DATE_FORMAT);
         return m && !String(m).toLowerCase().includes('invalid') ? m : '—';
     };

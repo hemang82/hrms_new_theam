@@ -90,7 +90,7 @@ export default function AddCustomer() {
             const selectedEmployee = customerList?.find(emp => emp.id == attendanceData?.emp_id) || null;
             setSelectedEmployee(selectedEmployee || null)
             setValue(AstroInputTypesEnum?.EMPLOYEE_ID, attendanceData?.emp_id);
-            setValue('dob1', attendanceData?.date ? dayjs(attendanceData?.date).format('DD-MM-YYYY') : null);
+            setValue('dob1', attendanceData?.date ? dayjs(attendanceData?.date).toISOString() : null);
             setValue('checkIn', attendanceData?.checkInTimes?.[0] ? dayjs(`${attendanceData.date} ${attendanceData.checkInTimes[0]}`, 'YYYY-MM-DD HH:mm:ss') : null);
 
             setValue('checkOut', attendanceData?.checkOutTimes?.[0] ? dayjs(`${attendanceData.date} ${attendanceData.checkOutTimes[0]}`, 'YYYY-MM-DD HH:mm:ss') : null);
@@ -456,7 +456,7 @@ export default function AddCustomer() {
                                                                 <DatePicker
                                                                     id="dob1"
                                                                     className="form-control custom-datepicker w-100"
-                                                                    format="DD-MM-YYYY" // ✅ change format as needed
+                                                                    format={DateFormat?.DATE_FORMAT}
                                                                     value={field.value ? dayjs(field.value) : null}
                                                                     onChange={(date) => field.onChange(date ? date.toISOString() : null)}
                                                                     allowClear={false}

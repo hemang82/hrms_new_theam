@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { Manrope } from 'next/font/google';
 import { SITE_CONFIG } from '@/config/site';
@@ -11,6 +11,13 @@ const manrope = Manrope({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  themeColor: '#1F7494',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_CONFIG.url),
   title: {
@@ -18,9 +25,18 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_CONFIG.shortName}`,
   },
   description: SITE_CONFIG.description,
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Tracewave HRMS',
+  },
   icons: {
-    icon: '/dist/images/logos/hrms_icon.png',
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
     shortcut: '/dist/images/logos/hrms_icon.png',
+    apple: '/icons/apple-touch-icon.png',
   },
 };
 

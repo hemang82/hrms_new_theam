@@ -349,7 +349,7 @@ export default function ManageSalary() {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(10);
         doc.setTextColor(71, 85, 105);
-        doc.text("Date of Issue: " + dayjs().format("DD-MM-YYYY"), 15, 230);
+        doc.text("Date of Issue: " + dayjs().format("DD/MM/YYYY"), 15, 230);
 
         doc.text("Signature of the Employee", 35, 260);
         doc.line(20, 255, 80, 255);
@@ -1361,9 +1361,9 @@ export default function ManageSalary() {
             </div>
 
             {/* In-App PDF Preview Modal */}
-            <div className={`modal custom-modal ${pdfPreviewUrl ? "fade show d-block" : "d-none"}`}
+            <div className={`modal custom-modal ${pdfPreviewUrl ? "fade show d-block hrms-glass-backdrop" : "d-none"}`}
                 id="pdfPreviewModal" tabIndex={-1} role="dialog" aria-labelledby="pdfPreviewModalTitle" aria-hidden="true"
-                style={{ zIndex: 1060, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+                style={{ zIndex: 1060 }}>
                 <div className="modal-dialog modal-xl modal-dialog-centered" role="document" style={{ maxWidth: '900px' }}>
                     <div className="modal-content border-0 shadow-lg" style={{ backgroundColor: '#ffffff', borderRadius: '16px', overflow: 'hidden', height: '90vh' }}>
                         <div className="modal-header text-white d-flex align-items-center justify-content-between px-4 py-3" style={{ backgroundColor: '#1F7494', borderBottom: 'none' }}>

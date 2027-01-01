@@ -10,6 +10,7 @@ import '@/assets/main.css';
 import store from '@/Store/index';
 import i18n from '@/i18n';
 import Router from '@/Router/index';
+import PwaRegister from './PwaRegister';
 
 export default function HrmsClientApp() {
   return (
@@ -35,6 +36,7 @@ export default function HrmsClientApp() {
         }}
       />
       <I18nextProvider i18n={i18n}>
+        <PwaRegister />
         <BrowserRouter basename="/">
           <Router />
         </BrowserRouter>

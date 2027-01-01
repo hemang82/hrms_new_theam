@@ -369,7 +369,7 @@ export default function ManageAttendance() {
         setSelectedEmployee(selectedObj || null);
         setValue(AstroInputTypesEnum?.EMPLOYEE, selectedObj?.id || '');
 
-        setValue('dob1', attendanceData?.date ? dayjs(attendanceData?.date).format('DD-MM-YYYY') : null);
+        setValue('dob1', attendanceData?.date ? dayjs(attendanceData?.date).format(DateFormat?.DATE_FORMAT) : null);
         setValue('checkIn', attendanceData?.checkInTimes?.[0] ? dayjs(`${attendanceData.date} ${momentTimeFormate(attendanceData.checkInTimes[0], 'HH:mm:ss')}`, 'YYYY-MM-DD HH:mm:ss') : null);
         setValue('checkOut', attendanceData?.checkOutTimes?.[0] ? dayjs(`${attendanceData.date} ${momentTimeFormate(attendanceData.checkOutTimes[0], 'HH:mm:ss')}`, 'YYYY-MM-DD HH:mm:ss') : null);
     }

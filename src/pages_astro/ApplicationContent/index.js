@@ -191,7 +191,7 @@ export default function ApplicationContent(props) {
                                             {/* <div className="text-center mb-3 ">
                                                     
                                                     <button className="btn secondary-btn" type="button" data-bs-toggle="" data-bs-target="">Cancel</button>
-                                                    <button class="btn primary-btn" type="submit" data-bs-toggle="" data-bs-target="" onClick={success}>Submit</button>
+                                                    <button className="btn primary-btn" type="submit" data-bs-toggle="" data-bs-target="" onClick={success}>Submit</button>
                                                 </div> */}
                                         </div>
                                     </div>

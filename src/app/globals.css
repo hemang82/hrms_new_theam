@@ -1826,7 +1826,7 @@ html body .status-danger.badge {
 }
 @media (max-width: 767.98px) {
   .body-wrapper .container-fluid {
-    padding-bottom: 90px !important;
+    padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .hrms-mobile-bottom-nav {
     display: flex !important;
@@ -1836,12 +1836,12 @@ html body .status-danger.badge {
     left: 0;
     right: 0;
     bottom: 0;
-    height: 70px;
+    height: calc(70px + env(safe-area-inset-bottom, 0px));
     background-color: #ffffff;
     border-top: 1px solid #eef2f6;
     box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.05);
     z-index: 40;
-    padding: 0 6px;
+    padding: 0 6px env(safe-area-inset-bottom, 0px);
   }
   .hrms-mobile-bottom-nav a,
   .hrms-mobile-bottom-nav button {
@@ -2021,5 +2021,24 @@ html body .status-danger.badge {
   .hrms-spinner-logo,
   .hrms-skeleton {
     animation-duration: 2.5s;
+  }
+}
+
+/* Native Mobile App-Feel Polish (PWA standalone mode) */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+a,
+button,
+.sidebar-link,
+.hrms-mobile-bottom-nav a,
+.hrms-mobile-bottom-nav button {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 991.98px) {
+  .hrms-header {
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(64px + env(safe-area-inset-top, 0px));
   }
 }

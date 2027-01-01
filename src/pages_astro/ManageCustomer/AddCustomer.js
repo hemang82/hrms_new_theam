@@ -822,7 +822,7 @@ export default function AddCustomer() {
                                 </label>
                                 <DatePicker
                                     className="form-control w-100"
-                                    format={DateFormat?.DATE_FORMAT || 'DD-MM-YYYY'}
+                                    format={DateFormat?.DATE_FORMAT || 'DD/MM/YYYY'}
                                     value={editDate}
                                     onChange={(date) => {
                                         setEditDate(date);
